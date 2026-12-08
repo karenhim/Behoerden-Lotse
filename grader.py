@@ -69,6 +69,9 @@ JUDGE_PROMPT = """Two descriptions of what the reader of an official letter must
 Do they require the same action from the reader? Small wording differences do not matter;
 a missing or different key detail (which document, which year, which appointment) does.
 If one says nothing has to be done and the other names a task, they differ.
+A is the reference answer. B may add correct extra details that A leaves out (deadline,
+method, which documents exactly); that is fine. They differ only if B leaves out or
+contradicts something A requires, or names a different task.
 
 A: {a}
 B: {b}"""
