@@ -60,9 +60,9 @@ A small predefined Behörden list is helpful: canonical name, common sender alia
 | 6 | Learning signals accepted as described; testing plan needed before publishing. |
 | 7 | Fix the known bugs as part of the next steps. |
 | 8 | One SQLite database; split HTML out of `app.py`. |
-| 9 | **Progress presentation on 2026-01-05**, graded against the course rubric. The deck must be ready ASAP so the team can review it first. |
+| 9 | **Progress presentation on 2027-01-05**, graded against the course rubric. The deck must be ready ASAP so the team can review it first. |
 
-### Presentation brief (2026-01-05)
+### Presentation brief (2027-01-05)
 Present the current state, speaking freely; questions follow; graded by the rubric. Possible content (set priorities, not all required):
 - Problem and idea: for whom, which problem, what exists, what is new
 - Goals since the last session: planned vs. achieved
