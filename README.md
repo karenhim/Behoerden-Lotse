@@ -1,4 +1,18 @@
-# BriefBuddy
+# Behörden-Lotse
+
+Behörden-Lotse guides residents in Germany from an administrative task to the responsible office and the official next step.
+
+- **Pilot:** Register a new main residence after a move within Germany. Choose Berlin or Hamburg to get the responsible authority, an online registration link, and the in-person alternative. Other locations go to Servicesuche Bund. The pilot uses a small catalog of official links and needs no model for the lookup.
+- **Letter assistant:** Upload an official letter for an explanation, extracted deadline and action, and a calendar file.
+
+## MCP feasibility
+
+- **Local prototype:** The optional read-only MCP server exposes the same pilot lookup as the web app. Install it with `python -m pip install -r requirements-mcp.txt`, then use `python mcp_server.py` for stdio or `python mcp_server.py --http` for `http://127.0.0.1:8001/mcp`.
+- **Claude:** Claude can call remote custom connectors, including one on the Free plan. Claude web needs an internet-reachable HTTPS endpoint. The prototype returns structured results. An interactive card would require the MCP Apps UI extension. [Claude connectors](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp) · [MCP Apps](https://modelcontextprotocol.io/extensions/apps/overview)
+- **Broader routing:** Use PVOG's public search API to resolve the municipality to an official regional key (ARS), then retrieve the matching service, responsible organizations, and online channels. Ask for clarification when municipality or service matches are ambiguous. [PVOG search API](https://docs.fitko.de/pvog/docs/suchdienst/technisches_design/schnittstellen/if_010_if_016/)
+- **Submission:** Use the official portal for citizen identity checks and submission in the pilot. Direct submission through FIT-Connect would require a supported receiving authority, the service's data schema, and production onboarding. [Online residence registration](https://wohnsitzanmeldung.gov.de/) · [FIT-Connect onboarding](https://docs.fitko.de/fit-connect/docs/Anbindung/Anleitung/)
+
+## Letter assistant
 
 Turns a photo or PDF of a German official letter (Finanzamt, Bürgeramt, Krankenkasse,
 Rundfunkbeitrag, Jobcenter, Landesamt für Einwanderung) into one result card:
@@ -11,7 +25,7 @@ Rundfunkbeitrag, Jobcenter, Landesamt für Einwanderung) into one result card:
 | Plain explanation | 3 sentences in simple English or German, labelled as AI-generated |
 
 It gets more accurate with every user correction. **We do not train or fine-tune a model.**
-BriefBuddy uses Claude (a hosted LLM) and improves it *in context*. Every request carries:
+The letter assistant uses Claude (a hosted LLM) and improves it *in context*. Each letter request carries:
 - a fixed instruction prompt,
 - the 3 most similar past corrections (retrieved from memory),
 - a few short rules, each kept only if it measurably improves the test score.

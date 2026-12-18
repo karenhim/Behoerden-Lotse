@@ -16,13 +16,14 @@ import tempfile
 import webbrowser
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
-from urllib.parse import unquote
+from urllib.parse import parse_qs, unquote, urlsplit
 
 from correct import apply_correction
 from extractor import FIELDS
 from harness import load_harness
 from memory import Memory
 from pipeline import ICS_DIR, RESULTS_DIR, process
+from services import residence_route
 
 HERE = Path(__file__).parent
 SAMPLES_DIR = HERE / "gold" / "samples"
@@ -64,6 +65,12 @@ class Handler(BaseHTTPRequestHandler):
         return self.rfile.read(int(self.headers.get("Content-Length") or 0))
 
     def do_GET(self):
+        request = urlsplit(self.path)
+        if request.path == "/api/residence-route":
+            municipality = parse_qs(request.query).get("municipality", [""])[0].strip()
+            if not municipality or len(municipality) > 100:
+                return self._json({"error": "Choose your new municipality."}, 400)
+            return self._json(residence_route(municipality))
         if self.path == "/":
             return self._send(200, PAGE, "text/html; charset=utf-8")
         if self.path == "/api/info":
@@ -76,7 +83,7 @@ class Handler(BaseHTTPRequestHandler):
                 back = ('<a href="/" style="position:fixed;top:12px;right:16px;z-index:9;'
                         'font:600 14px system-ui;color:#2f5bea;background:#fff;padding:6px 12px;'
                         'border:1px solid #2f5bea;border-radius:8px;text-decoration:none">'
-                        '← Back to BriefBuddy</a>')
+                        '← Back to Behörden-Lotse</a>')
                 html = dash.read_text(encoding="utf-8").replace("<body>", "<body>" + back, 1)
                 return self._send(200, html, "text/html; charset=utf-8")
             return self._send(404, "<p>No dashboard yet: run sweep.py, then viewer.py.</p>",
@@ -138,58 +145,89 @@ class Handler(BaseHTTPRequestHandler):
 
 
 PAGE = r"""<!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><title>BriefBuddy</title>
+<html lang="en"><head><meta charset="utf-8"><title>Behörden-Lotse</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
   :root { --ink:#1d2433; --muted:#667085; --line:#e4e7ec; --bg:#f6f7f9; --accent:#2f5bea;
           --ok:#12805c; --warn:#b54708; --bad:#c01048; }
   * { box-sizing:border-box; }
-  body { margin:0; font:16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; color:var(--ink); background:var(--bg); }
-  header { padding:20px 32px; background:#fff; border-bottom:1px solid var(--line); display:flex; align-items:baseline; gap:16px; }
-  header h1 { margin:0; font-size:22px; } header span { color:var(--muted); }
-  .badge { margin-left:auto; font-size:13px; color:var(--muted); }
+  body { margin:0; font:1rem/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; color:var(--ink); background:var(--bg); }
+  html.large-text { font-size:125%; }
+  header { padding:20px 24px; background:#fff; border-bottom:1px solid var(--line); display:flex; align-items:center; gap:16px; flex-wrap:wrap; }
+  header h1 { margin:0 auto 0 0; font-size:1.45rem; }
+  .badge { font-size:.8125rem; color:var(--muted); }
   .badge b { color:var(--ink); } .offline { color:var(--bad) !important; font-weight:600; }
-  main { max-width:980px; margin:24px auto; padding:0 24px; display:grid; grid-template-columns:320px 1fr; gap:24px; }
+  main { max-width:980px; margin:24px auto; padding:0 24px; display:grid; grid-template-columns:minmax(0,320px) minmax(0,1fr); gap:24px; }
   .panel { background:#fff; border:1px solid var(--line); border-radius:12px; padding:20px; }
-  h2 { font-size:15px; margin:0 0 12px; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); }
-  label { display:block; font-size:14px; margin:12px 0 4px; color:var(--muted); }
+  .finder { grid-column:1/-1; }
+  .finder h2 { font-size:1.35rem; letter-spacing:0; text-transform:none; color:var(--ink); }
+  .finder label { font-size:1rem; color:var(--ink); }
+  .finder p { max-width:60ch; }
+  .finder form, .route-links { display:flex; gap:12px; flex-wrap:wrap; align-items:center; }
+  .finder form label { flex-basis:100%; margin-bottom:0; }
+  .finder form select { width:auto; min-width:min(100%, 220px); }
+  .finder button, header button { width:auto; margin:0; }
+  #route:not(:empty) { border-top:1px solid var(--line); margin-top:20px; padding-top:16px; }
+  .route-links a { color:var(--accent); font-weight:600; }
+  :focus-visible { outline:3px solid var(--accent); outline-offset:3px; }
+  h2 { font-size:.9375rem; margin:0 0 12px; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); }
+  label { display:block; font-size:.875rem; margin:12px 0 4px; color:var(--muted); }
   select, input[type=text], input[type=file] { width:100%; font:inherit; padding:8px; border:1px solid var(--line); border-radius:8px; background:#fff; }
   .drop { border:2px dashed var(--line); border-radius:10px; padding:20px; text-align:center; color:var(--muted); cursor:pointer; }
   .drop.hover { border-color:var(--accent); color:var(--accent); }
   button { font:inherit; padding:10px 16px; border:0; border-radius:8px; background:var(--accent); color:#fff; cursor:pointer; width:100%; margin-top:16px; }
   button.secondary { background:#fff; color:var(--accent); border:1px solid var(--accent); }
   button:disabled { opacity:.5; cursor:wait; }
-  .row { display:flex; gap:8px; align-items:center; margin-top:10px; font-size:14px; }
-  .or { text-align:center; color:var(--muted); font-size:13px; margin:14px 0 0; }
-  .field { display:grid; grid-template-columns:100px 1fr 120px; gap:12px; align-items:center; padding:12px 0; border-bottom:1px solid var(--line); }
-  .field .k { color:var(--muted); font-size:14px; } .field .v { font-weight:600; }
+  .row { display:flex; gap:8px; align-items:center; margin-top:10px; font-size:.875rem; }
+  .or { text-align:center; color:var(--muted); font-size:.8125rem; margin:14px 0 0; }
+  .field { display:grid; grid-template-columns:100px minmax(0,1fr) 120px; gap:12px; align-items:center; padding:12px 0; border-bottom:1px solid var(--line); }
+  .field .k { color:var(--muted); font-size:.875rem; } .field .v { font-weight:600; overflow-wrap:anywhere; }
   .bar { height:8px; background:var(--line); border-radius:4px; overflow:hidden; }
   .bar i { display:block; height:100%; }
-  .pct { font-size:12px; color:var(--muted); text-align:right; }
+  .pct { font-size:.75rem; color:var(--muted); text-align:right; }
   .explain { margin-top:16px; padding:14px; background:#f0f4ff; border-radius:10px; }
-  .ailabel { font-size:12px; color:var(--warn); margin-top:8px; }
-  .meta { font-size:13px; color:var(--muted); margin-top:14px; display:flex; flex-wrap:wrap; gap:16px; }
-  .mem { margin-top:12px; font-size:14px; padding:10px 12px; border-radius:8px; background:#ecfdf3; color:var(--ok); }
+  .ailabel { font-size:.75rem; color:var(--warn); margin-top:8px; }
+  .meta { font-size:.8125rem; color:var(--muted); margin-top:14px; display:flex; flex-wrap:wrap; gap:16px; }
+  .mem { margin-top:12px; font-size:.875rem; padding:10px 12px; border-radius:8px; background:#ecfdf3; color:var(--ok); }
   .mem.none { background:var(--bg); color:var(--muted); }
   .err { color:var(--bad); white-space:pre-wrap; }
   a.ics { display:inline-block; margin-top:14px; color:var(--accent); font-weight:600; }
-  details { margin-top:16px; font-size:13px; } pre { white-space:pre-wrap; background:var(--bg); padding:10px; border-radius:8px; max-height:220px; overflow:auto; }
+  details { margin-top:16px; font-size:.8125rem; } pre { white-space:pre-wrap; background:var(--bg); padding:10px; border-radius:8px; max-height:220px; overflow:auto; }
   .empty { color:var(--muted); text-align:center; padding:60px 0; }
   .spinner { width:28px; height:28px; border:3px solid var(--line); border-top-color:var(--accent); border-radius:50%; animation:spin 1s linear infinite; margin:0 auto 12px; }
   @keyframes spin { to { transform:rotate(360deg); } }
+  @media (max-width:680px) {
+    main { grid-template-columns:minmax(0,1fr); padding:0 16px; }
+    .field { grid-template-columns:1fr; gap:4px; }
+  }
 </style></head>
 <body>
-<header><h1>BriefBuddy</h1><span>German official letters, explained</span>
+<header><h1>Behörden-Lotse</h1>
   <div class="badge" id="badge"></div>
-  <a href="/dashboard" style="color:var(--accent);font-weight:600;font-size:14px;text-decoration:none">📈 Evaluation dashboard</a></header>
+  <button type="button" class="secondary" id="large-text" aria-pressed="false">Larger text</button>
+  <a href="/dashboard" style="color:var(--accent);font-weight:600">Evaluation dashboard</a></header>
 <main>
+  <section class="panel finder" aria-labelledby="finder-title">
+    <h2 id="finder-title">Find your registration office</h2>
+    <p>Moving within Germany? Find the official route to register your new main residence. The pilot covers Berlin and Hamburg.</p>
+    <form id="residence-form">
+      <label for="municipality">New municipality</label>
+      <select id="municipality" name="municipality" required>
+        <option value="">Choose your municipality</option>
+        <option>Berlin</option><option>Hamburg</option>
+        <option value="other">Another municipality</option>
+      </select>
+      <button>Find official route</button>
+    </form>
+    <div id="route" aria-live="polite"></div>
+  </section>
   <section class="panel">
-    <h2>1 · Letter</h2>
-    <div class="drop" id="drop">Drop a photo, PDF or .txt here<br>or click to choose</div>
+    <h2>Understand an official letter</h2>
+    <button type="button" class="drop secondary" id="drop">Choose or drop a photo, PDF or text file</button>
     <input type="file" id="file" accept=".txt,.pdf,.jpg,.jpeg,.png,.webp" hidden>
-    <div class="or">or use a sample letter</div>
+    <label class="or" for="sample">Or use a sample letter</label>
     <select id="sample"><option value="">choose a sample</option></select>
-    <label>Explanation language</label>
+    <label for="lang">Explanation language</label>
     <select id="lang"><option value="en">Simple English</option><option value="de">Einfaches Deutsch</option></select>
     <div class="row"><input type="checkbox" id="mem" checked><label for="mem" style="margin:0">Learn from past corrections (memory)</label></div>
     <button id="go" disabled>Read letter</button>
@@ -199,6 +237,65 @@ PAGE = r"""<!DOCTYPE html>
 <script>
 const $ = id => document.getElementById(id);
 let file = null, current = null;
+
+$('large-text').onclick = () => {
+  const enabled = document.documentElement.classList.toggle('large-text');
+  $('large-text').setAttribute('aria-pressed', String(enabled));
+};
+
+$('residence-form').onsubmit = async event => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button');
+  const city = $('municipality');
+  const output = $('route');
+  const query = new URLSearchParams(new FormData(form));
+  city.disabled = button.disabled = true;
+  window.speechSynthesis?.cancel();
+  output.textContent = 'Finding the official route…';
+  try {
+    const response = await fetch('/api/residence-route?' + query);
+    const route = await response.json();
+    if (!response.ok) throw new Error(route.error);
+    if (route.status === 'outside_pilot') {
+      output.innerHTML = `<p>${esc(route.message)}</p>
+        <a href="${esc(route.service_finder_url)}">Open Servicesuche Bund</a>`;
+      return;
+    }
+
+    output.innerHTML = `
+      <h3>${esc(route.service)}</h3>
+      <p><strong>${esc(route.municipality)}</strong> · ${esc(route.authority)}</p>
+      <ul>${route.steps.map(step => `<li>${esc(step)}</li>`).join('')}</ul>
+      <div class="route-links">
+        <a href="${esc(route.online_url)}">Open official online registration</a>
+        <a href="${esc(route.authority_url)}">Local office and appointments</a>
+      </div>`;
+    if ('speechSynthesis' in window && 'SpeechSynthesisUtterance' in window) {
+      const read = document.createElement('button');
+      read.type = 'button';
+      read.className = 'secondary';
+      read.textContent = 'Read steps aloud';
+      read.onclick = () => {
+        if (speechSynthesis.speaking || speechSynthesis.pending) {
+          speechSynthesis.cancel();
+          read.textContent = 'Read steps aloud';
+          return;
+        }
+        const speech = new SpeechSynthesisUtterance(route.steps.join(' '));
+        speech.lang = 'en-GB';
+        speech.onend = speech.onerror = () => { read.textContent = 'Read steps aloud'; };
+        read.textContent = 'Stop reading';
+        speechSynthesis.speak(speech);
+      };
+      output.querySelector('.route-links').append(read);
+    }
+  } catch {
+    output.textContent = 'Could not load the route. Please try again.';
+  } finally {
+    city.disabled = button.disabled = false;
+  }
+};
 
 fetch('/api/info').then(r => r.json()).then(info => {
   info.samples.forEach(s => $('sample').add(new Option(s.replace('.txt',''), s)));
@@ -215,7 +312,7 @@ $('drop').ondragover = e => { e.preventDefault(); $('drop').classList.add('hover
 $('drop').ondragleave = () => $('drop').classList.remove('hover');
 $('drop').ondrop = e => { e.preventDefault(); $('drop').classList.remove('hover'); pick(e.dataTransfer.files[0]); };
 function pick(f) { if (!f) return; file = f; $('sample').value = ''; $('drop').textContent = f.name; ready(); }
-$('sample').onchange = () => { if ($('sample').value) { file = null; $('drop').innerHTML = 'Drop a photo, PDF or .txt here<br>or click to choose'; } ready(); };
+$('sample').onchange = () => { if ($('sample').value) { file = null; $('file').value = ''; $('drop').textContent = 'Choose or drop a photo, PDF or text file'; } ready(); };
 
 $('go').onclick = async () => {
   $('go').disabled = true;
@@ -257,7 +354,7 @@ function card(res) {
     <h2 style="margin-top:24px">3 · Something wrong? Correct it</h2>
     <label>Field</label><select id="cf"><option value="sender">From</option><option value="deadline" selected>Deadline (YYYY-MM-DD or none)</option><option value="action">To do</option></select>
     <label>Correct value</label><input type="text" id="cv" placeholder="e.g. 2027-01-15">
-    <div class="row"><input type="checkbox" id="consent"><label for="consent" style="margin:0">I agree that this masked letter and my correction are stored to improve BriefBuddy.</label></div>
+    <div class="row"><input type="checkbox" id="consent"><label for="consent" style="margin:0">I agree that this masked letter and my correction are stored to improve Behörden-Lotse.</label></div>
     <button class="secondary" id="fix">Save correction</button><div id="fixmsg" class="meta"></div>
     <details><summary>What the AI saw (personal data masked)</summary><pre>${esc(res.masked_text)}</pre></details>`;
   $('fix').onclick = correct;
@@ -301,7 +398,7 @@ def main():
         STATE["llm"] = LLM()
 
     url = f"http://localhost:{args.port}"
-    print(f"BriefBuddy demo on {url}  (harness {args.harness}"
+    print(f"Behörden-Lotse demo on {url}  (harness {args.harness}"
           f"{', OFFLINE' if args.offline else ''})  Ctrl+C to stop")
     if not args.no_open:
         webbrowser.open(url)
