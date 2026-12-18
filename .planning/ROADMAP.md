@@ -34,7 +34,16 @@ Decimal phases appear between their surrounding integers in numeric order.
   3. Alle Daten (Brief-Ergebnisse, Korrektur-Gedächtnis) liegen in einer SQLite-Datei (`data/lotse.db`); es entstehen keine Ergebnis-JSON- oder JSONL-Dateien mehr; der Bestand aus `memory.db` ist importiert (ein zweiter Import-Lauf ändert nichts), und ein Speichervorgang, der mittendrin scheitert, hinterlässt keinen halb gespeicherten Zustand.
   4. Beim Hochladen entscheidet die Studierende getrennt über Senden an den Modellanbieter, Speichern des geschwärzten Texts und Nutzung zum Lernen: Lehnt sie das Senden ab, geht nichts an den Modellanbieter; lehnt sie das Speichern ab, bleibt kein Brieftext in der Datenbank; lehnt sie die Lernnutzung ab, entsteht weder Korrektur noch Lernereignis (Regressionstest zum Einwilligungs-Fehler). In der Datenbank steht nie ein Foto oder ungeschwärzter Text.
   5. Eine Fachfunktion des Kerns (zum Beispiel einen Brief analysieren und speichern) lässt sich ohne Webserver aus einem Skript oder Test aufrufen und liefert dasselbe Ergebnis wie die Web-App; `app.py` enthält nur Routen und Seitenaufbau, kein SQL und keine Fachlogik.
-**Plans:** TBD
+**Plans:** 7 plans
+
+Plans:
+- [ ] 01-01-PLAN.md — Pilot aus main entfernen (Branch geprüft), MCP.md, Umbenennung, Paketprüfung und jinja2-Installation (Welle 1)
+- [ ] 01-02-PLAN.md — Walking Skeleton: Upload → Kern → data/lotse.db → deutsches Fragment, Architekturwächter (Welle 2)
+- [ ] 01-03-PLAN.md — Einwilligung durchsetzen und belegen, Korrektur nur mit Lern-Einwilligung, keine Ergebnisdateien (Welle 3)
+- [ ] 01-04-PLAN.md — Datenbankschicht absichern und Altbestand aus memory.db idempotent importieren (Welle 3)
+- [ ] 01-05-PLAN.md — Gestaltung wie die Präsentation, statische Dateien sicher ausliefern (Welle 3)
+- [ ] 01-06-PLAN.md — Lokalen Server absichern, Einwilligungsdialog mit Kamera, Sprache und Korrektur (Welle 4)
+- [ ] 01-07-PLAN.md — Drei Reiter: Behördenübersicht, Lern-Dashboard mit Baseline v0, Kalender, deutsche README (Welle 5)
 **UI hint**: yes
 **Demo-kritisch:** ja
 

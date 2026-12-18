@@ -40,20 +40,31 @@ Arbeitsweise (siehe `.claude/CLAUDE.md`): Der Executor arbeitet mit `superpowers
 
 ## Prüfkarte pro Aufgabe
 
-Wird vom Planer pro Task ergänzt. Ausgangsbasis aus der Recherche:
+Vom Planer am 18.12.2026 ergänzt (7 Pläne, 17 Aufgaben). Alle Kommandos laufen aus dem Repo-Wurzelverzeichnis mit dem `python` des Projekt-venv.
 
-| Anforderung | Verhalten | Testtyp | Automatisiertes Kommando | Datei vorhanden | Status |
-|---------|-----------|-----------|-------------------|-------------|--------|
-| FUND-01 | Pilotdateien und -importe weg, Branch `pilot/residence` enthält `services.py` | Unit + Skript | `pytest -q tests/test_pilot_removed.py` | ❌ W0 | ⬜ pending |
-| FUND-02 | Nach `start_letter` keine Dateien außer `lotse.db*`, `gold/letters.jsonl` byte-gleich | Integration | `pytest -q tests/test_core.py::test_no_result_files_written` | ❌ W0 | ⬜ pending |
-| FUND-03 | Migration idempotent, Rollback inkl. `user_version`, Import idempotent mit `created_at` | Unit | `pytest -q tests/test_db.py` | ❌ W0 | ⬜ pending |
-| FUND-04 | Fehler mitten im Speichern hinterlässt keinen Teilzustand | Unit | `pytest -q tests/test_db.py::test_failed_save_is_rolled_back` | ❌ W0 | ⬜ pending |
-| FUND-05 | `<script>` aus Brief erscheint escaped, kein `\|safe`, kein Inline-Skript | Integration | `pytest -q tests/test_web.py` | ❌ W0 | ⬜ pending |
-| FUND-06 | Drei deutsche Reiter mit Leerzuständen, `lang="de"` | Integration | `pytest -q tests/test_web.py::test_three_tabs_in_german` | ❌ W0 | ⬜ pending |
-| FUND-07 | Kern ohne Server = Web-Ergebnis; `app.py` ohne SQL/Fachlogik (AST) | Integration + Architektur | `pytest -q tests/test_core.py::test_core_matches_web tests/test_core.py::test_app_has_no_sql_and_no_domain_imports` | ❌ W0 | ⬜ pending |
-| DATA-01 | `learn=0` ⇒ keine Korrektur, kein Gold-Eintrag | Unit | `pytest -q tests/test_consent.py tests/test_offline.py::test_correction_with_and_without_consent` | ❌ W0 | ⬜ pending |
-| DATA-02 | Einwilligungsmatrix, `send=0` ⇒ kein Modellaufruf | Unit | `pytest -q tests/test_consent.py` | ❌ W0 | ⬜ pending |
-| DATA-03 | Kein Rohmuster in `lotse.db`/`-wal`, keine Foto-Bytes | Integration | `pytest -q tests/test_consent.py::test_no_unmasked_text_in_db_bytes` | ❌ W0 | ⬜ pending |
+| Aufgabe | Plan | Welle | Anforderung | Verhalten | Testtyp | Automatisiertes Kommando | Datei vorhanden | Status |
+|---------|------|-------|-------------|-----------|---------|--------------------------|-----------------|--------|
+| 01-01-01 | 01 | 1 | FUND-01 | Pilot weg aus main, auf `pilot/residence` erhalten, `MCP.md`, Umbenennung | Unit + Skript | `python -m pytest -q tests/test_pilot_removed.py` | ❌ W0 (in der Aufgabe) | ⬜ pending |
+| 01-01-02 | 01 | 1 | FUND-01 | Paketprüfung jinja2/markupsafe/pypdf (blockierend, menschlich) | Checkpoint | — (Freigabe „freigegeben“) | — | ⬜ pending |
+| 01-01-03 | 01 | 1 | FUND-01 | jinja2 installiert, pypdf-Spanne nach D-16, PDF-Textebene ohne Modell | Unit | `python -m pytest -q` | ✅ | ⬜ pending |
+| 01-02-01 | 02 | 2 | FUND-02, FUND-03, FUND-04, FUND-05, FUND-07 | Tracer: Upload → Kern → `lotse.db` → deutsches Fragment; Ablehnung ohne Senden | Ende-zu-Ende | `python -m pytest -q tests/test_web.py -x` | ❌ W0 (in der Aufgabe) | ⬜ pending |
+| 01-02-02 | 02 | 2 | FUND-07, FUND-04, FUND-05 | AST-Architektur, Kern = Web, kein Modellaufruf in Transaktion, Escaping, D-12 | Architektur | `python -m pytest -q tests/test_core.py tests/test_web.py` | ❌ W0 (in der Aufgabe) | ⬜ pending |
+| 01-03-01 | 03 | 3 | DATA-02, DATA-03 | Einwilligungsmatrix, D-23, Schema-CHECKs, Byte-Test `lotse.db`/`-wal`, Foto-Bytes | Unit + Integration | `python -m pytest -q tests/test_consent.py` | ❌ W0 (in der Aufgabe) | ⬜ pending |
+| 01-03-02 | 03 | 3 | DATA-01, FUND-04 | Korrektur nur mit Lern-Einwilligung, atomar, kein Gold-Schreiben | Unit | `python -m pytest -q tests/test_consent.py tests/test_offline.py::test_correction_with_and_without_consent` | ❌ W0 (in der Aufgabe) | ⬜ pending |
+| 01-03-03 | 03 | 3 | FUND-02 | Keine Ergebnisdateien, CLI über Kern, `pilot_stats` aus DB, `.ics` bei Abruf, ICS-Injection | Integration | `python -m pytest -q tests/test_core.py tests/test_offline.py` | ❌ W0 (in der Aufgabe) | ⬜ pending |
+| 01-04-01 | 04 | 3 | FUND-03, FUND-04 | Migration idempotent, Rollback inkl. `user_version`, Pragmas, `db.tx`, Trigger | Unit | `python -m pytest -q tests/test_db.py` | ❌ W0 (in der Aufgabe) | ⬜ pending |
+| 01-04-02 | 04 | 3 | FUND-03 | Import idempotent, `origin='legacy'`, Quelle nur lesend, atomar; echter Import zweimal | Unit + Skript | `python -m pytest -q tests/test_import.py`; zweiter echter Lauf meldet `"inserted": 0` | ❌ W0 (in der Aufgabe) | ⬜ pending |
+| 01-05-01 | 05 | 3 | FUND-05 | Statische Dateien nur aus `web/static`, Pfadschutz, Public Sans lokal | Integration | `python -m pytest -q tests/test_design.py` | ❌ W0 (in der Aufgabe) | ⬜ pending |
+| 01-05-02 | 05 | 3 | FUND-06 | Farben D-07, Kontrast ≥ 4,5:1, `:focus-visible`, keine fremden URLs | Unit + Integration | `python -m pytest -q tests/test_design.py` | ❌ W0 (in der Aufgabe) | ⬜ pending |
+| 01-06-01 | 06 | 4 | DATA-03, DATA-02 | Host/Origin/`X-Lotse`, 411/400/413, ungültige Einwilligung = nein, Temp-Datei immer gelöscht | Integration | `python -m pytest -q tests/test_web.py` | ✅ | ⬜ pending |
+| 01-06-02 | 06 | 4 | DATA-02, DATA-01 | Drei unangekreuzte Kästchen, Lernen gesperrt ohne Speichern, Kamera, Sprache, Korrektur-Route | Integration | `python -m pytest -q tests/test_web.py tests/test_core.py` | ✅ | ⬜ pending |
+| 01-07-01 | 07 | 5 | FUND-06, FUND-05 | Drei Reiter, Behördenübersicht nur gespeicherte Briefe, Leerzustand, Escaping | Integration | `python -m pytest -q tests/test_web.py -k "tabs or overview"` | ✅ | ⬜ pending |
+| 01-07-02 | 07 | 5 | FUND-06, FUND-07, FUND-02 | Lern-Dashboard, Altbestand getrennt, Baseline v0 im Sandbox-iframe, `.ics`-Download | Integration | `python -m pytest -q tests/test_web.py -k "learn_tab or dashboard or baseline or ics_download"` | ✅ | ⬜ pending |
+| 01-07-03 | 07 | 5 | FUND-06 | Deutsche Baseline-Seite, deutsche README | Unit + Skript | `python -m pytest -q tests/test_viewer.py` | ❌ W0 (in der Aufgabe) | ⬜ pending |
+
+Abdeckung je Anforderung: FUND-01 (01-01-01..03), FUND-02 (01-02-01, 01-03-03, 01-07-02), FUND-03 (01-02-01, 01-04-01, 01-04-02), FUND-04 (01-02-01, 01-03-02, 01-04-01), FUND-05 (01-02-01, 01-02-02, 01-05-01, 01-07-01), FUND-06 (01-05-02, 01-07-01..03), FUND-07 (01-02-01, 01-02-02, 01-07-02), DATA-01 (01-03-02, 01-06-02), DATA-02 (01-03-01, 01-06-01, 01-06-02), DATA-03 (01-03-01, 01-06-01).
+
+Hinweis: „❌ W0 (in der Aufgabe)“ heißt, die Testdatei entsteht als erster Schritt derselben Aufgabe (Test zuerst rot). Der Rollback-Test für FUND-04 heißt `tests/test_consent.py::test_failed_save_is_rolled_back` (nicht in `test_db.py`).
 
 *Status: ⬜ pending · ✅ green · ❌ red · ⚠️ flaky*
 
@@ -61,12 +72,15 @@ Wird vom Planer pro Task ergänzt. Ausgangsbasis aus der Recherche:
 
 ## Wave-0-Anforderungen
 
-- [ ] `tests/test_db.py`: Migration, Idempotenz, Rollback, Import (synthetische Alt-DB), Atomarität
+- [ ] `tests/test_db.py` (01-04-01): Migration, Idempotenz, Rollback, Pragmas, Trigger
+- [ ] `tests/test_import.py` (01-04-02): Import mit synthetischer Alt-DB, Idempotenz, Atomarität
 - [ ] `tests/test_consent.py`: Matrix, DB-Bytes, Defaulting
 - [ ] `tests/test_core.py`: Kern ohne Server, Gleichheit mit Web, keine Dateien, AST-Architekturtest
-- [ ] `tests/test_web.py`: Reiter, Escaping, Leerzustände, Eingabeprüfung
+- [ ] `tests/test_web.py` (ab 01-02-01): Tracer, Escaping, Eingabeprüfung, Einwilligungsdialog, Reiter, Leerzustände
+- [ ] `tests/test_design.py` (01-05-01): statische Dateien, Kontrast, Fokus
+- [ ] `tests/test_viewer.py` (01-07-03): deutsche Baseline-Seite
 - [ ] `tests/test_pilot_removed.py`: Dateien und Referenzen
-- [ ] `tests/conftest.py`: Fixtures `lotse`, Alt-DB-Fabrik, `isolated` mit DB-Pfad
+- [ ] `tests/conftest.py`: Fixtures `lotse`, `web` (01-02-01), `letter_file` (01-03-01); Alt-DB-Fixture `legacy_db` liegt in `tests/test_import.py`
 - [ ] `tests/test_offline.py`: Einwilligungstest umschreiben, ICS-Injection- und PDF-Test ergänzen
 - [ ] `pip install -r requirements.txt` (jinja2) nach `checkpoint:human-verify`
 
