@@ -103,18 +103,60 @@ Zurückgestellt, nicht in der aktuellen Roadmap.
 | Betrugserkennung | Anderer Problemraum |
 | Hartkodierte Beträge und Daten in der Vorlage | Veralten; nur Zitat mit Stand-Datum |
 
-## Nachverfolgung
+## Traceability (Nachverfolgung)
 
-Welche Phase welche Anforderung abdeckt. Wird bei der Roadmap-Erstellung gefüllt.
+Welche Phase welche Anforderung abdeckt. Spaltenköpfe und Statuswörter bleiben englisch, damit die GSD-Werkzeuge die Tabelle lesen und fortschreiben können (Pending = offen, In Progress = in Arbeit, Complete = erledigt).
 
-| Anforderung | Phase | Status |
+| Requirement | Phase | Status |
 |-------------|-------|--------|
+| FUND-01 | Phase 1 | Pending |
+| FUND-02 | Phase 1 | Pending |
+| FUND-03 | Phase 1 | Pending |
+| FUND-04 | Phase 1 | Pending |
+| FUND-05 | Phase 1 | Pending |
+| FUND-06 | Phase 1 | Pending |
+| FUND-07 | Phase 1 | Pending |
+| DATA-01 | Phase 1 | Pending |
+| DATA-02 | Phase 1 | Pending |
+| DATA-03 | Phase 1 | Pending |
+| BRIEF-01 | Phase 2 | Pending |
+| BRIEF-02 | Phase 2 | Pending |
+| BRIEF-03 | Phase 2 | Pending |
+| BRIEF-04 | Phase 2 | Pending |
+| BRIEF-05 | Phase 2 | Pending |
+| ZUORD-01 | Phase 2 | Pending |
+| ZUORD-02 | Phase 2 | Pending |
+| ZUORD-03 | Phase 2 | Pending |
+| ZUORD-04 | Phase 2 | Pending |
+| MEIL-01 | Phase 2 | Pending |
+| DATA-05 | Phase 2 | Pending |
+| LERN-01 | Phase 2 | Pending |
+| LERN-02 | Phase 2 | Pending |
+| LERN-04 | Phase 2 | Pending |
+| DEMO-01 | Phase 2 | Pending |
+| DEMO-02 | Phase 2 | Pending |
+| QUELL-01 | Phase 3 | Pending |
+| QUELL-02 | Phase 3 | Pending |
+| QUELL-03 | Phase 3 | Pending |
+| QUELL-04 | Phase 3 | Pending |
+| QUELL-05 | Phase 3 | Pending |
+| QUELL-06 | Phase 3 | Pending |
+| MEIL-02 | Phase 3 | Pending |
+| MEIL-03 | Phase 3 | Pending |
+| MEIL-04 | Phase 3 | Pending |
+| LERN-03 | Phase 4 | Pending |
+| LERN-05 | Phase 4 | Pending |
+| LERN-06 | Phase 4 | Pending |
+| LERN-07 | Phase 4 | Pending |
+| DATA-04 | Phase 4 | Pending |
 
 **Abdeckung:**
-- v1-Anforderungen: 41 insgesamt
-- Phasen zugeordnet: 0
-- Nicht zugeordnet: 41 ⚠️
+- v1-Anforderungen: 40 insgesamt (7 FUND, 5 DATA, 5 BRIEF, 4 ZUORD, 4 MEIL, 6 QUELL, 7 LERN, 2 DEMO)
+- Phasen zugeordnet: 40 (Phase 1: 10, Phase 2: 16, Phase 3: 9, Phase 4: 5)
+- Nicht zugeordnet: 0 ✓
+
+Hinweis: Die frühere Angabe „41 insgesamt“ war ein Zählfehler; die Datei enthält 40 Anforderungen.
 
 ---
 *Anforderungen festgelegt: 18.12.2026*
-*Zuletzt aktualisiert: 18.12.2026 nach der Projektrecherche*
+*Zuletzt aktualisiert: 18.12.2026 nach der Roadmap-Erstellung (Nachverfolgung gefüllt, Zählung auf 40 korrigiert)*
