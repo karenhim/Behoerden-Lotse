@@ -21,13 +21,14 @@ Anforderungen: FUND-01 bis FUND-07, DATA-01 bis DATA-03. Nicht in dieser Phase: 
 - **D-03:** Gefragt wird **bei jedem Brief**; die drei Entscheidungen werden pro Brief mit Zeitstempel gespeichert. — **Reversibility:** costly — Schema-Spalten pro Brief; ein Wechsel auf „einmal fragen“ ändert Datenmodell und Oberfläche.
 - **D-04:** Ohne (b) wird kein Brieftext gespeichert (das Ergebnis wird nur angezeigt); ohne (c) entstehen weder Korrektur noch Lernereignis noch Gold-Eintrag. Regressionstest für den bisherigen Fehler in `correct.py`.
 - **D-23:** (c) „Zum Lernen nutzen“ ist **nur wählbar, wenn (b) „Speichern“ gewählt ist**. Ohne (b) ist (c) deaktiviert und wird serverseitig auf „nein“ gesetzt. Grund: Lernen braucht den gespeicherten geschwärzten Text (`corrections.masked_text`). Das Schema erzwingt die Regel zusätzlich (CHECK/Trigger). Bestätigt von der Nutzerin am 18.12.2026 (Annahme A1 aus RESEARCH.md).
+- **D-24:** Das Kostenprotokoll (Tokens, Kosten in €, bisher `data/usage.jsonl` aus `llm.py`) kommt als Tabelle in `data/lotse.db`; `analysis.py` liest es von dort. Damit entfällt jeder JSONL-Schreibpfad (FUND-02) ohne Ausnahme. Bestätigt von der Nutzerin am 18.12.2026 (Open Question 3 aus RESEARCH.md).
 - **D-05 [deferred]:** Nachträglicher Widerruf der Lern-Einwilligung und Löschen kommen in Phase 4 (DATA-04). Phase 1 speichert nur die Entscheidung so, dass ein späterer Widerruf möglich ist.
 
 ### Oberfläche und Reiter
 - **D-06:** Reiter mit **echten Leerzuständen**: Behördenübersicht listet die gespeicherten Briefe schlicht auf (Hierarchie kommt in Phase 2); Lern-Dashboard zeigt Einwilligungen und gespeicherte Korrekturen sowie den Abschnitt „Baseline v0“ (siehe D-11).
 - **D-07:** Aussehen im **Stil der Präsentation**: Schrift Public Sans, Dunkel #26272B, Hell #F7F6F2, Akzent Rot #B3131B, Rosa #F2B8B8. Barrierearm (Kontrast, Tastatur, Fokus sichtbar).
 - **D-08:** Oberfläche komplett deutsch. Die Erklärung eines Briefs in **einfachem Deutsch, Englisch wählbar** (wie heute in `explainer.py`).
-- **D-09:** **Mobil zuerst**: Seiten funktionieren auf dem Handy, Upload erlaubt direkt die Kamera (`accept="image/*,application/pdf"`, `capture`). Die Demo läuft am Laptop; Zugriff vom Handy im LAN ist kein Ziel dieser Phase.
+- **D-09:** **Mobil zuerst**: Seiten funktionieren auf dem Handy, Upload über **zwei Knöpfe**: „Foto aufnehmen“ (`accept="image/*"`, `capture`) öffnet direkt die Kamera, „Datei wählen“ (`accept="image/*,application/pdf"`, ohne `capture`) erlaubt Foto oder PDF. (Geändert am 18.12.2026 von der Nutzerin bestätigt: ein Feld mit `capture` sperrt auf vielen Handys die PDF-Auswahl.) Die Demo läuft am Laptop; Zugriff vom Handy im LAN ist kein Ziel dieser Phase.
 
 ### Altbestand
 - **D-10:** Die 12 erfundenen Briefe und Korrekturen aus `data/memory.db` werden in `lotse.db` importiert und als **Altbestand** markiert: Sie bleiben Beispiele im Korrektur-Gedächtnis, erscheinen aber nicht in der Behördenübersicht. Import idempotent.
