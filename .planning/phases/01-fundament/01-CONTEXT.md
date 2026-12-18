@@ -20,6 +20,7 @@ Anforderungen: FUND-01 bis FUND-07, DATA-01 bis DATA-03. Nicht in dieser Phase: 
 - **D-02:** Ohne (a) ist das Hochladen gesperrt, mit klarem Hinweis („Ohne Senden kann der Lotse den Brief nicht lesen.“). Kein lokaler Ersatzweg.
 - **D-03:** Gefragt wird **bei jedem Brief**; die drei Entscheidungen werden pro Brief mit Zeitstempel gespeichert. — **Reversibility:** costly — Schema-Spalten pro Brief; ein Wechsel auf „einmal fragen“ ändert Datenmodell und Oberfläche.
 - **D-04:** Ohne (b) wird kein Brieftext gespeichert (das Ergebnis wird nur angezeigt); ohne (c) entstehen weder Korrektur noch Lernereignis noch Gold-Eintrag. Regressionstest für den bisherigen Fehler in `correct.py`.
+- **D-23:** (c) „Zum Lernen nutzen“ ist **nur wählbar, wenn (b) „Speichern“ gewählt ist**. Ohne (b) ist (c) deaktiviert und wird serverseitig auf „nein“ gesetzt. Grund: Lernen braucht den gespeicherten geschwärzten Text (`corrections.masked_text`). Das Schema erzwingt die Regel zusätzlich (CHECK/Trigger). Bestätigt von der Nutzerin am 18.12.2026 (Annahme A1 aus RESEARCH.md).
 - **D-05 [deferred]:** Nachträglicher Widerruf der Lern-Einwilligung und Löschen kommen in Phase 4 (DATA-04). Phase 1 speichert nur die Entscheidung so, dass ein späterer Widerruf möglich ist.
 
 ### Oberfläche und Reiter
@@ -34,7 +35,7 @@ Anforderungen: FUND-01 bis FUND-07, DATA-01 bis DATA-03. Nicht in dieser Phase: 
 - **D-12:** Brieftypen (`LETTER_TYPES`) bleiben in Phase 1 unverändert; BAföG kommt in Phase 2. So bleiben die bestehenden Tests und der Vergleich mit Baseline v0 gültig.
 
 ### Pilot-Reste
-- **D-13:** Der ganze Pilot (`services.py`, `mcp_server.py`, `requirements-mcp.txt`, Pilot-Teile in `app.py` und README) wird zuerst auf den Branch `pilot/residence` committet, dann im Hauptzweig entfernt (eigener Commit).
+- **D-13:** Der ganze Pilot (`services.py`, `mcp_server.py`, `requirements-mcp.txt`, Pilot-Teile in `app.py` und README) wird zuerst auf den Branch `pilot/residence` committet, dann im Hauptzweig entfernt (eigener Commit). **Erledigt am 18.12.2026:** Branch `pilot/residence` (Commit `e12b7d6`) ist angelegt und nach GitHub gepusht, damit das Team ihn sieht. In Phase 1 bleibt nur das Entfernen aus `main` (plus `ics.py`/`viewer.py`-Umbenennung zurückholen und `MCP.md` aus `git show pilot/residence:README.md`).
 - **D-14:** Die Umbenennung in **„Behörden-Lotse“** bleibt (Titel in `ics.py`, `viewer.py`); die README wird auf Deutsch und BAföG umgeschrieben. Repo auf GitHub am 18.12.2026 in `Behoerden-Lotse` umbenannt (Remote umgestellt); der lokale Ordner heißt vorerst weiter `BriefBuddy`.
 - **D-15:** Die MCP-Erkenntnisse des Pilots (Connector, HTTPS für claude.ai, MCP Apps, PVOG) kommen auf Deutsch nach `.planning/research/MCP.md` als Grundlage für v2.
 

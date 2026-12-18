@@ -61,7 +61,26 @@
   },
   "project_code": null,
   "phase_naming": "sequential",
-  "agent_skills": {},
+  "agent_skills": {
+    "gsd-executor": [
+      "global:superpowers:test-driven-development",
+      "global:superpowers:verification-before-completion",
+      "global:superpowers:systematic-debugging"
+    ],
+    "gsd-debugger": [
+      "global:superpowers:systematic-debugging"
+    ],
+    "gsd-verifier": [
+      "global:superpowers:verification-before-completion"
+    ],
+    "gsd-code-fixer": [
+      "global:superpowers:receiving-code-review",
+      "global:superpowers:verification-before-completion"
+    ],
+    "gsd-nyquist-auditor": [
+      "global:superpowers:test-driven-development"
+    ]
+  },
   "claude_md_path": "./.claude/CLAUDE.md",
   "plan_review": {
     "source_grounding": true,
