@@ -1,4 +1,4 @@
-# Behörden-Lotse (Repo: BriefBuddy)
+# Behörden-Lotse (Repo: Behoerden-Lotse)
 
 ## Was das ist
 

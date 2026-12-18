@@ -1,6 +1,6 @@
 # Project Research Summary
 
-**Projekt:** Behörden-Lotse (Repo: BriefBuddy)
+**Projekt:** Behörden-Lotse (Repo: Behoerden-Lotse)
 **Domäne:** Lokale Python-Web-App (Berlin, BAföG): Brief → Behörde → Ziel → Meilenstein, mit geplantem Quellenabruf und Bestätigungs-Lernschleife
 **Recherchiert:** 2026-12-18
 **Konfidenz:** MEDIUM-HIGH (Technik und Fachprozess gut belegt; Rechtsrahmen und Datenlage für Lernbelege schwach)

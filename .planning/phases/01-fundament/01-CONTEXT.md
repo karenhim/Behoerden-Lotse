@@ -35,7 +35,7 @@ Anforderungen: FUND-01 bis FUND-07, DATA-01 bis DATA-03. Nicht in dieser Phase: 
 
 ### Pilot-Reste
 - **D-13:** Der ganze Pilot (`services.py`, `mcp_server.py`, `requirements-mcp.txt`, Pilot-Teile in `app.py` und README) wird zuerst auf den Branch `pilot/residence` committet, dann im Hauptzweig entfernt (eigener Commit).
-- **D-14:** Die Umbenennung in **„Behörden-Lotse“** bleibt (Titel in `ics.py`, `viewer.py`); die README wird auf Deutsch und BAföG umgeschrieben. Repo-Name bleibt BriefBuddy.
+- **D-14:** Die Umbenennung in **„Behörden-Lotse“** bleibt (Titel in `ics.py`, `viewer.py`); die README wird auf Deutsch und BAföG umgeschrieben. Repo auf GitHub am 18.12.2026 in `Behoerden-Lotse` umbenannt (Remote umgestellt); der lokale Ordner heißt vorerst weiter `BriefBuddy`.
 - **D-15:** Die MCP-Erkenntnisse des Pilots (Connector, HTTPS für claude.ai, MCP Apps, PVOG) kommen auf Deutsch nach `.planning/research/MCP.md` als Grundlage für v2.
 
 ### Claude's Discretion (aus der Recherche, vom Planer umzusetzen)

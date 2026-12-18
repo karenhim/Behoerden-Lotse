@@ -1,6 +1,6 @@
 # Stack-Recherche: Quellen-Abruf, Änderungserkennung und Template-UI
 
-**Projekt:** Behörden-Lotse (Repo: BriefBuddy)
+**Projekt:** Behörden-Lotse (Repo: Behoerden-Lotse)
 **Dimension:** Stack für die NEUEN Fähigkeiten (geplanter Abruf amtlicher Berliner/BAföG-Quellen, Änderungserkennung, mehrseitige deutsche UI). Das bestehende System (`.planning/codebase/STACK.md`) wird nicht neu bewertet.
 **Recherchiert:** 2026-12-18
 **Gesamt-Konfidenz:** MEDIUM-HIGH (Versionen und Plattformverhalten direkt geprüft; Rechtslage/AGB der Quellen ist eine Teamentscheidung, siehe unten)
