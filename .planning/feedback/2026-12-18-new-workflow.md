@@ -86,3 +86,14 @@ Aktuellen Stand frei präsentieren; danach Fragen; Bewertung nach Raster. Mögli
 | 2. Brief → Behörde → Ziel | Bestätigung der Zusammenfassung. Berliner Behördenliste mit Aliassen und „Nicht in der Liste“. Zielvorschlag, von der Nutzer:in bestätigt. Jede Bestätigung oder Korrektur wird als Lernereignis gespeichert. |
 | 3. BAföG-Meilensteine (Berlin) | Meilensteinvorlage, geprüft gegen amtliche Berliner Quellen (URL + Abrufdatum), automatischer Quellenabruf. KI schlägt den Meilenstein für einen neuen Brief vor; die Nutzer:in bestätigt. Manuelles Abhaken. |
 | 4. Lern-Dashboard | Verlauf, Trefferquote pro Prüfpunkt, Vergleich von Regelversionen auf einem beschrifteten Berliner BAföG-Gold-Set. |
+
+## 6. Offene Teamfragen: vorläufige Antworten (18.12.2026)
+
+Noch nicht im Team besprochen; die Antworten können sich ändern.
+
+| # | Frage | Vorläufige Antwort | Folge für die Planung |
+|---|---|---|---|
+| 1 | Dürfen bafög.de und stw.berlin automatisch abgerufen werden (Nutzungsbedingungen)? | Unbekannt | Abruf so bauen, dass er auch ohne Erlaubnis funktioniert: gespeicherte Testseiten (`--fixture`) und manueller Import als Standardweg für die Demo; Live-Abruf nur, wenn die Bedingungen es erlauben. Klärung vor dem ersten echten Lauf. |
+| 2 | Zugang zu echten, geschwärzten BAföG-Briefen? | Ja, aber unklar, ob die Kolleginnen sie teilen wollen | Gold-Set startet mit erfundenen Briefen; echte Briefe nur freiwillig, geschwärzt und mit schriftlicher Einwilligung der Person. |
+| 3 | Wer prüft Quellenänderungen fachlich? | Zwei Kolleginnen aus dem Team | Freigabe im Lern-Dashboard speichert, wer freigegeben hat. |
+| 4 | AI-Act-Fristen vor der Präsentation auf EUR-Lex prüfen | Einverstanden | Prüfpunkt in der Präsentationsvorbereitung. |
