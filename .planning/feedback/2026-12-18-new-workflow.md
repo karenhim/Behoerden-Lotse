@@ -1,81 +1,88 @@
-# New workflow and feedback (2026-12-18)
+# Neuer Ablauf und Feedback (18.12.2026)
 
-Source: the user's input to Codex, Codex's roadmap proposal, Claude's critique, and the user's decisions.
+Quelle: Eingabe des Teams an Codex, Roadmap-Vorschlag von Codex, Kritik von Claude, Entscheidungen des Teams.
 
-## 1. User input (original, given to Codex)
+## 1. Eingabe des Teams an Codex (Original, unverändert)
 
-### Update
-- App has a navbar:
-  1. Upload Letter
-  2. Behörde Übersicht
-  3. Admin dashboard for self-learning (transparency: see how the agent gets better every time). Can also see logs / history of past inputs.
-- The Brief-Zusammenfassung card gets one more column: goal / Ziel. It references what already exists in the Übersicht, or creates a new one if no mapping is found.
-- Make the architecture SIMPLE and reduce complexity.
-- Web app in German.
-- Documentation in English for now.
+```
+// Update:
+- app has navbar:
+1. Upload Letter
+2. Behoerde Uebersicht
+3. Admin dashboard for self learning (transparency and see how the agent gets better everytime) - can also see logs / history of past inputs
+- Brief Zusammenfasung karte has one more column = goal/ Ziel. This is going to reference to what we already have in Uebersicht. Or make a new one if no mapping is found.
+- make the architecture SIMPLE and reduce complexity.
+- Make the web app auf deutsch
+- Documentation momentan auf englisch
+-----
+// New User flow
 
-### New user flow
-(`*` = learning checkpoint for the learning loop, `%` = question for Codex)
+* = learning checkpoint calculated for learning loop
+% = question for you (codex)
 
-Upload a letter → Behörden-Lotse reads it → outputs a summary and asks the user for confirmation* → AI maps the case to the Behörden-Übersicht → button to report an incorrect mapping, with user input of the correct Behörde*.
-% Is a predefined Behörden list helpful / efficient to reduce errors and help mapping?
-→ Dashboard shows the letter summary card and creates a next-steps plan until the user reaches the goal. The user can tick off a milestone.
-→ If the user uploads a letter detected to belong to the next milestone, the AI maps it to the milestone and checks it off.
-→ If the letter is a side task that does not belong to the milestone (e.g. Daten nachreichen), a new branch is created for it (if they share a goal).
+upload a letter -> behoerden lotse reads -> output a summary and ask user for confirmation* -> case will be mapped to Behoerden Uebersicht by ai. -> a button to report if a the mapping is not correct (with user input of which behoerde ist correct).*
+%is having a predefined Behoerde list helpful/ efficient to reduce error and help mapping? -> dashboard shows the letter summary card and creates a next steps plan for the user until user achieves target. User can tick off a "milestone". -> if user uploads a letter that is detected to be in the next milestone, the ai can map the letter summary automatically to the milestone and checks it off for the user -> if letter is a side task (that does not belong to the milestone...e.g Daten nachreichen), a new branch is created for the letter (if they have shared goal)
+-----
+// architecture of Behoerde Uebersicht
+highest to lowest:
+Behoerde -> Ziel (goal wird bestaetigt) -> Milestone -> Letter summary cards (includes clear TODOS and deadlines)
+```
 
-### Architecture of the Behörden-Übersicht (highest to lowest)
-Behörde → Ziel (goal confirmed) → Milestone → Letter summary cards (clear TODOs and deadlines)
+Hinweis: „Documentation momentan auf englisch“ wurde am 18.12.2026 geändert: Dokumentation jetzt ebenfalls auf Deutsch.
 
-## 2. Codex output (roadmap proposal)
+## 2. Roadmap-Vorschlag von Codex (übersetzt)
 
-| Phase | Deliverable |
+| Phase | Ergebnis |
 |---|---|
-| 1. Confirm and organize letters | German web app with Brief hochladen, Behördenübersicht, and Lern-Dashboard in the navbar. Add Ziel to the summary card. After confirmation, suggest an existing goal or a new one for the user to confirm. Let the user correct the assigned authority. |
-| 2. Guide users to their goal | Start with BAföG. Show officially sourced next steps under Behörde → Ziel → Meilenstein → Briefkarten, with clear tasks and deadlines. Let users tick off milestones. A new letter can mark a milestone complete when it explicitly confirms completion, with an undo option. A request such as „Unterlagen nachreichen" becomes a side task under the same goal. |
-| 3. Show what the agent learns | Admin history with redacted input records, summary confirmations, mapping corrections, and rule versions. Track summary accuracy and mapping accuracy separately. Compare rule versions on the same evaluation letters so the dashboard shows whether a change improved results. |
+| 1. Briefe bestätigen und ordnen | Deutsche Web-App mit Brief hochladen, Behördenübersicht und Lern-Dashboard in der Navigation. Ziel auf der Zusammenfassungskarte. Nach der Bestätigung ein bestehendes oder neues Ziel vorschlagen, das die Nutzer:in bestätigt. Die Nutzer:in kann die zugeordnete Behörde korrigieren. |
+| 2. Nutzer:innen zum Ziel führen | Mit BAföG beginnen. Amtlich belegte nächste Schritte unter Behörde → Ziel → Meilenstein → Briefkarten, mit klaren Aufgaben und Fristen. Meilensteine abhaken. Ein neuer Brief kann einen Meilenstein als erledigt markieren, wenn er den Abschluss ausdrücklich bestätigt, mit Rückgängig. Eine Aufforderung wie „Unterlagen nachreichen“ wird eine Nebenaufgabe unter demselben Ziel. |
+| 3. Zeigen, was der Agent lernt | Admin-Verlauf mit geschwärzten Eingaben, Bestätigungen der Zusammenfassung, Korrekturen der Zuordnung und Regelversionen. Trefferquote für Zusammenfassung und Zuordnung getrennt messen. Regelversionen auf denselben Testbriefen vergleichen, damit das Dashboard zeigt, ob eine Änderung besser war. |
 
-A small predefined Behörden list is helpful: canonical name, common sender aliases, jurisdiction where relevant, plus „Nicht in der Liste". One web app and one database for cases, milestones, and learning events. Letter reading, case matching, and official-source checks stay separate steps; MCP can expose them later. Docs in English, UI in German.
+Eine kleine feste Behördenliste hilft: kanonischer Name, übliche Absender-Aliasse, Zuständigkeit wo relevant, dazu „Nicht in der Liste“. Eine Web-App und eine Datenbank für Vorgänge, Meilensteine und Lernereignisse. Brief lesen, Vorgang zuordnen und amtliche Quellen prüfen bleiben getrennte Schritte; MCP kann sie später freigeben. Doku auf Englisch, Oberfläche auf Deutsch.
 
-## 3. Claude critique (summary)
+## 3. Kritik von Claude (Zusammenfassung)
 
-1. The uncommitted residence-registration pilot (`services.py`, `mcp_server.py`, `app.py` changes) conflicts with the BAföG-first flow.
-2. AI-written next-step plans for a legal process risk invented steps and deadlines; nothing checks official sources today.
-3. The BAföG authority depends on location (Studierendenwerk / Amt für Ausbildungsförderung), so jurisdiction matters from day one.
-4. Auto-checking milestones gives no learning signal; suggest + confirm is simpler and produces labels.
-5. Side-task branches add complexity; a follow-up request can be a card with a TODO under the same milestone.
-6. Learning signals are weak: a quick "confirm" is a weak label, and no report ≠ correct. Mapping accuracy needs gold letters labelled with Behörde / Ziel / Meilenstein.
-7. Known bugs must be fixed first: the consent bug in `correct.py`, non-atomic triple writes, imperfect masking, no access control.
-8. "One database" is a migration from JSON + JSONL + SQLite to one SQLite file; move the inline HTML out of `app.py`.
-9. The learning loop is the core idea; the Lern-Dashboard should not come last if it is what gets assessed.
+1. Der nicht eingecheckte Pilot zur Wohnsitz-Anmeldung (`services.py`, `mcp_server.py`, Änderungen an `app.py`) passt nicht zum BAföG-Ablauf.
+2. Von der KI geschriebene Schrittpläne für einen Rechtsvorgang riskieren erfundene Schritte und Fristen; heute prüft nichts gegen amtliche Quellen.
+3. Die zuständige BAföG-Stelle hängt vom Ort ab (Studierendenwerk / Amt für Ausbildungsförderung), Zuständigkeit zählt also von Anfang an.
+4. Automatisches Abhaken liefert kein Lernsignal; Vorschlagen + Bestätigen ist einfacher und erzeugt Beschriftungen.
+5. Nebenzweige machen es komplizierter; eine Nachforderung kann eine Karte mit Aufgabe im selben Meilenstein sein.
+6. Lernsignale sind schwach: Ein schnelles „Bestätigen“ ist eine schwache Beschriftung, und keine Meldung heißt nicht richtig. Für die Trefferquote der Zuordnung braucht es Testbriefe mit Behörde / Ziel / Meilenstein.
+7. Bekannte Fehler zuerst beheben: Einwilligungs-Fehler in `correct.py`, nicht atomare Dreifach-Speicherung, lückenhafte Schwärzung, kein Zugriffsschutz.
+8. „Eine Datenbank“ heißt Umzug von JSON + JSONL + SQLite in eine SQLite-Datei; das HTML raus aus `app.py`.
+9. Der Lernkreislauf ist die Kernidee; das Lern-Dashboard sollte nicht zuletzt kommen, wenn es bewertet wird.
 
-## 4. User decisions (2026-12-18)
+## 4. Entscheidungen des Teams (18.12.2026)
 
-| # | Decision |
+| # | Entscheidung |
 |---|---|
-| 1 | **Drop the residence pilot.** |
-| 2 | The AI always checks its recommendation against the official web source, and the user must confirm. Each confirmation or correction is learning material for the loop. |
-| 3 | **Berlin only, for everything** (Behörden list, BAföG office, sources). |
-| 4 | Suggest + confirm for milestones (no silent auto-check). |
-| 5 | No side-task branches: Behörde → Ziel → Meilenstein → Briefkarte, with TODOs and deadlines on cards. |
-| 6 | Learning signals accepted as described; testing plan needed before publishing. |
-| 7 | Fix the known bugs as part of the next steps. |
-| 8 | One SQLite database; split HTML out of `app.py`. |
-| 9 | **Progress presentation on 2027-01-05**, graded against the course rubric. The deck must be ready ASAP so the team can review it first. |
+| 1 | **Pilot Wohnsitz-Anmeldung streichen.** |
+| 2 | Die KI prüft ihre Empfehlung immer gegen die amtliche Webquelle, und die Nutzer:in muss bestätigen. Jede Bestätigung oder Korrektur ist Lernmaterial. |
+| 3 | **Nur Berlin, für alles** (Behördenliste, BAföG-Stelle, Quellen). |
+| 4 | Meilensteine: vorschlagen + bestätigen, kein stilles Abhaken. |
+| 5 | Keine Nebenzweige: Behörde → Ziel → Meilenstein → Briefkarte, Aufgaben und Fristen auf den Karten. |
+| 6 | Lernsignale wie beschrieben akzeptiert; vor einer Veröffentlichung braucht es einen Testplan. |
+| 7 | Die bekannten Fehler gehören zu den nächsten Schritten. |
+| 8 | Eine SQLite-Datenbank; HTML aus `app.py` herauslösen. |
+| 9 | **Fortschrittspräsentation am 05.01.2027**, bewertet nach Raster. Der Foliensatz muss so schnell wie möglich fertig sein, damit das Team ihn vorher bespricht. |
+| 10 | Für die Demo am 05.01. läuft ein dünner Ausschnitt des neuen Ablaufs Ende-zu-Ende. |
+| 11 | Automatisierung ist der Kern: Quellen werden im Intervall automatisch abgerufen (gespeicherte Kopie + Änderungserkennung); das Team übernimmt Änderungen im Lern-Dashboard. |
+| 12 | Alles auf Deutsch, auch die Dokumentation. |
 
-### Presentation brief (2027-01-05)
-Present the current state, speaking freely; questions follow; graded by the rubric. Possible content (set priorities, not all required):
-- Problem and idea: for whom, which problem, what exists, what is new
-- Goals since the last session: planned vs. achieved
-- Evidence: demo, test results, metrics, user feedback
-- Decisions: what and why, alternatives and trade-offs
-- Changes and limits: what did not work, what changed, where the limits are
-- Next steps: concrete, verifiable goals for the next presentation
+### Präsentationsauftrag (05.01.2027)
+Aktuellen Stand frei präsentieren; danach Fragen; Bewertung nach Raster. Mögliche Inhalte (Schwerpunkte setzen, nicht alles nötig):
+- Problem und Idee: für wen, welches Problem, was gibt es schon, was ist neu
+- Ziele seit dem letzten Termin: geplant und erreicht
+- Belege: Demo, Testergebnisse, Kennzahlen, Nutzerfeedback
+- Entscheidungen: was und warum, Alternativen und Abwägungen
+- Änderungen und Grenzen: was nicht funktioniert hat, was geändert wurde, wo Grenzen sind
+- Nächste Schritte: konkrete, nachprüfbare Ziele bis zur nächsten Präsentation
 
-## 5. Revised roadmap (input for GSD)
+## 5. Überarbeitete Roadmap (Eingabe für GSD)
 
-| Phase | Deliverable |
+| Phase | Ergebnis |
 |---|---|
-| 1. Foundation | Remove the residence pilot. Move data into one SQLite file. Fix the consent and correction-integrity bugs. German UI shell with three navbar tabs. |
-| 2. Letter → Behörde → Ziel | Summary confirmation. Berlin Behörden list with aliases and „Nicht in der Liste". Goal suggestion confirmed by the user. Every confirmation or correction is logged as a learning event. |
-| 3. BAföG milestones (Berlin) | Milestone template checked against official Berlin sources (URL + retrieval date). AI suggests the milestone for a new letter; the user confirms. Manual ticking. |
-| 4. Lern-Dashboard | History, separate accuracy per checkpoint, rule-version comparison on a labelled Berlin BAföG gold set. |
+| 1. Fundament | Pilot entfernen. Daten in eine SQLite-Datei. Einwilligungs- und Korrekturfehler beheben. Deutsche Oberfläche mit drei Reitern. |
+| 2. Brief → Behörde → Ziel | Bestätigung der Zusammenfassung. Berliner Behördenliste mit Aliassen und „Nicht in der Liste“. Zielvorschlag, von der Nutzer:in bestätigt. Jede Bestätigung oder Korrektur wird als Lernereignis gespeichert. |
+| 3. BAföG-Meilensteine (Berlin) | Meilensteinvorlage, geprüft gegen amtliche Berliner Quellen (URL + Abrufdatum), automatischer Quellenabruf. KI schlägt den Meilenstein für einen neuen Brief vor; die Nutzer:in bestätigt. Manuelles Abhaken. |
+| 4. Lern-Dashboard | Verlauf, Trefferquote pro Prüfpunkt, Vergleich von Regelversionen auf einem beschrifteten Berliner BAföG-Gold-Set. |
