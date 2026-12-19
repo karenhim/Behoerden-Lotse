@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 01
 current_phase_name: Fundament
 status: executing
-stopped_at: Completed 01-06-PLAN.md
-last_updated: "2026-12-19T10:30:15.596Z"
+stopped_at: Completed 01-07-PLAN.md
+last_updated: "2026-12-19T10:37:45.547Z"
 last_activity: 2026-12-19
 last_activity_desc: Phase 01 execution started
-state_head: 0e16f7053e3974f493ce99a479e90a20ec12f61a
+state_head: cff28a6696f7458412b8ac890202ca81a70b6d0f
 progress:
   total_phases: 4
   completed_phases: 0
   total_plans: 9
-  completed_plans: 7
+  completed_plans: 8
   percent: 0
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-12-18)
 ## Current Position
 
 Phase: 01 (Fundament) — EXECUTING
-Plan: 8 of 9
+Plan: 9 of 9
 Status: Ready to execute
 Last activity: 2026-12-19 — Phase 01 execution started
 
@@ -63,6 +63,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 01 P08 | 14 min | 2 tasks | 1 files |
 | Phase 01 P04 | 17min | 3 tasks | 10 files |
 | Phase 01 P06 | 25min | 2 tasks | 5 files |
+| Phase 01 P07 | 20min | 2 tasks | 8 files |
 
 ## Accumulated Context
 
@@ -86,6 +87,8 @@ Aktuelle Entscheidungen für die Arbeit:
 - [Phase 01]: 01-04: Kostenzeile in eigener Transaktion über core (LLM.on_usage, Standard store_usage); bleibt bei gescheitertem Brief-Speichern stehen (D-28)
 - [Phase 01]: Lernen-Kästchen im Browser gesperrt ohne Speichern; Server erzwingt dasselbe (01-06, D-23)
 - [Phase 01]: Beispielbriefe über X-Sample ohne Körper und Temp-Datei; Prüfreihenfolge Guard, Einwilligung, Sample, Endung, Länge fest (01-06, D-22)
+- [Phase 01]: 01-07: Altbestand im Lern-Dashboard nur als Zahl, nie in der Behördenübersicht (D-10)
+- [Phase 01]: 01-07: GET /baseline mit eigener Sandbox-CSP, _send ersetzt gleichnamige Sicherheitsheader statt sie zu doppeln
 
 ### Pending Todos
 
@@ -110,6 +113,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-19T10:30:15.491Z
-Stopped at: Completed 01-06-PLAN.md
+Last session: 2026-12-19T10:37:45.452Z
+Stopped at: Completed 01-07-PLAN.md
 Resume file: None
