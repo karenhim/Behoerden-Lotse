@@ -19,9 +19,9 @@ Grundlage: PROJECT.md, `.planning/research/` (STACK, FEATURES, ARCHITECTURE, PIT
 
 ### Datenschutz und Einwilligung (DATA)
 
-- [ ] **DATA-01**: Lehnt die Studierende die Einwilligung ab, wird nichts gespeichert, weder Korrektur noch Lernereignis (Einwilligungs-Fehler in `correct.py` behoben, mit Test).
-- [ ] **DATA-02**: Die Studierende entscheidet getrennt über (a) Senden an den Modellanbieter, (b) Speichern des geschwärzten Texts, (c) Nutzung zum Lernen.
-- [ ] **DATA-03**: Gespeichert wird nur geschwärzter Text; Originalfotos und ungeschwärzter Text werden nie gespeichert.
+- [x] **DATA-01**: Lehnt die Studierende die Einwilligung ab, wird nichts gespeichert, weder Korrektur noch Lernereignis (Einwilligungs-Fehler in `correct.py` behoben, mit Test).
+- [x] **DATA-02**: Die Studierende entscheidet getrennt über (a) Senden an den Modellanbieter, (b) Speichern des geschwärzten Texts, (c) Nutzung zum Lernen.
+- [x] **DATA-03**: Gespeichert wird nur geschwärzter Text; Originalfotos und ungeschwärzter Text werden nie gespeichert.
 - [ ] **DATA-04**: Die Studierende kann einen Brief löschen; damit verschwinden auch Karte, Lernereignisse und daraus gelernte Beispiele.
 - [ ] **DATA-05**: Jede KI-Ausgabe ist als KI-generiert gekennzeichnet, mit Hinweis „bitte Original prüfen“.
 
@@ -116,9 +116,9 @@ Welche Phase welche Anforderung abdeckt. Spaltenköpfe und Statuswörter bleiben
 | FUND-05 | Phase 1 | Pending |
 | FUND-06 | Phase 1 | Pending |
 | FUND-07 | Phase 1 | Pending |
-| DATA-01 | Phase 1 | Pending |
-| DATA-02 | Phase 1 | Pending |
-| DATA-03 | Phase 1 | Pending |
+| DATA-01 | Phase 1 | Complete |
+| DATA-02 | Phase 1 | Complete |
+| DATA-03 | Phase 1 | Complete |
 | BRIEF-01 | Phase 2 | Pending |
 | BRIEF-02 | Phase 2 | Pending |
 | BRIEF-03 | Phase 2 | Pending |
