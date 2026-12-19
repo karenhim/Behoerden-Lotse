@@ -1,11 +1,12 @@
-"""Evaluation dashboard: one self-contained HTML file built from runs/ and rules/.
+"""Auswertungsseite (Baseline v0): eine eigenständige HTML-Datei aus runs/ und rules/.
 
-    python viewer.py            # writes dashboard/index.html and opens it
+    python viewer.py            # schreibt dashboard/index.html und öffnet sie
     python viewer.py --no-open
 
-Shows the accuracy curve across runs (the main evidence for the progress
-presentations), the latest numbers, the learning gain (memory on vs. off), the
-rule decisions of each reflection, and every run as a table.
+Zeigt die Genauigkeitskurve über alle Läufe (der Hauptbeleg für die
+Fortschrittspräsentationen), die letzten Werte, den Lerngewinn (Gedächtnis an
+gegenüber aus), die Regelentscheidungen jeder Reflexion und alle Läufe als
+Tabelle. Das Lern-Dashboard der App bettet diese Seite ein (D-11).
 """
 import argparse
 import json
@@ -45,9 +46,9 @@ def learning_gain(runs):
 
 
 PAGE = """<!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8">
+<html lang="de"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Behörden-Lotse - evaluation</title>
+<title>Behörden-Lotse: Auswertung Baseline v0</title>
 <style>
 .viz-root { color-scheme: light;
   --surface-0:#f6f6f4; --surface-1:#ffffff; --text-primary:#191919; --text-secondary:#666666;
@@ -86,21 +87,21 @@ td.num, th.num { text-align:right; }
 .empty { color:var(--text-secondary); }
 </style></head>
 <body><div class="viz-root"><main>
-<h1>Behörden-Lotse: evaluation</h1>
-<p class="sub">Field accuracy on the gold set, run by run. Built from runs/runs.jsonl and rules/*.json.</p>
+<h1>Behörden-Lotse: Auswertung (Baseline v0)</h1>
+<p class="sub">Feldgenauigkeit auf dem Gold-Set, Lauf für Lauf. Erstellt aus runs/runs.jsonl und rules/*.json.</p>
 <div class="tiles" id="tiles"></div>
-<div class="card"><h2>Accuracy across runs (memory on)</h2>
+<div class="card"><h2>Genauigkeit über alle Läufe (Gedächtnis an)</h2>
   <div class="legend" id="legend"></div><div class="chart" id="chart"></div></div>
-<div class="card"><h2>Rule decisions by reflection</h2><div id="rules"></div></div>
-<div class="card"><h2>All runs</h2><div id="runs"></div></div>
+<div class="card"><h2>Regelentscheidungen der Reflexion</h2><div id="rules"></div></div>
+<div class="card"><h2>Alle Läufe</h2><div id="runs"></div></div>
 </main></div>
 <script>
 const RUNS = __RUNS__;
 const RULES = __RULES__;
 const GAIN = __GAIN__;
-const SERIES = [["overall","Overall","--series-1"],["sender","Sender","--series-2"],
-                ["deadline","Deadline","--series-3"],["action","Action","--series-4"]];
-const pct = v => v == null ? "–" : (v * 100).toFixed(1) + "%";
+const SERIES = [["overall","Gesamt","--series-1"],["sender","Absender","--series-2"],
+                ["deadline","Frist","--series-3"],["action","Zu tun","--series-4"]];
+const pct = v => v == null ? "–" : (v * 100).toFixed(1).replace(".", ",") + "%";
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const val = (r, key) => key === "overall" ? r.overall : r.accuracy[key];
 
@@ -110,15 +111,15 @@ function tiles() {
   const t = (label, value, note) => `<div class="tile"><div class="label">${label}</div>
     <div class="value">${value}</div><div class="note">${note}</div></div>`;
   if (!last) { document.getElementById("tiles").innerHTML =
-    `<div class="tile empty">No runs yet: python sweep.py</div>`; return; }
+    `<div class="tile empty">Noch keine Läufe: python sweep.py ausführen</div>`; return; }
   const delta = last.overall - first.overall;
   document.getElementById("tiles").innerHTML =
-    t("Field accuracy (latest)", pct(last.overall),
-      `${esc(last.tag)}, ${last.n} letters; ${delta >= 0 ? "+" : ""}${(delta * 100).toFixed(1)} pts since first run`) +
-    t("Deadline miss rate", pct(last.deadline_miss_rate), "letters with a deadline, wrong or none found") +
-    t("Learning gain", GAIN ? `${GAIN.gain >= 0 ? "+" : ""}${(GAIN.gain * 100).toFixed(1)} pts` : "–",
-      GAIN ? `${esc(GAIN.version)}: memory on ${pct(GAIN.on)} vs off ${pct(GAIN.off)}` : "run sweep.py --no-memory") +
-    t("Cost per letter", "€" + (last.eur_per_letter ?? 0).toFixed(4), `${last.tokens_per_letter} tokens (extraction)`);
+    t("Feldgenauigkeit (letzter Lauf)", pct(last.overall),
+      `${esc(last.tag)}, ${last.n} Briefe; ${delta >= 0 ? "+" : ""}${(delta * 100).toFixed(1).replace(".", ",")} Punkte seit dem ersten Lauf`) +
+    t("Fristen verfehlt", pct(last.deadline_miss_rate), "Briefe mit Frist, falsch oder nicht gefunden") +
+    t("Lerngewinn", GAIN ? `${GAIN.gain >= 0 ? "+" : ""}${(GAIN.gain * 100).toFixed(1).replace(".", ",")} Punkte` : "–",
+      GAIN ? `${esc(GAIN.version)}: Gedächtnis an ${pct(GAIN.on)} gegenüber aus ${pct(GAIN.off)}` : "python sweep.py --no-memory ausführen") +
+    t("Kosten pro Brief", "€" + (last.eur_per_letter ?? 0).toFixed(4), `${last.tokens_per_letter} Tokens (Extraktion)`);
 }
 
 function chart() {
@@ -126,12 +127,12 @@ function chart() {
   const host = document.getElementById("chart");
   document.getElementById("legend").innerHTML =
     SERIES.map(([, name, c]) => `<span style="--c:var(${c})">${name}</span>`).join("");
-  if (runs.length === 0) { host.innerHTML = `<p class="empty">No runs yet.</p>`; return; }
+  if (runs.length === 0) { host.innerHTML = `<p class="empty">Noch keine Läufe.</p>`; return; }
   const W = 980, H = 300, m = {l: 44, r: 80, t: 12, b: 34};
   const iw = W - m.l - m.r, ih = H - m.t - m.b;
   const x = i => m.l + (runs.length === 1 ? iw / 2 : i * iw / (runs.length - 1));
   const y = v => m.t + (1 - v) * ih;
-  let s = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Accuracy per run">`;
+  let s = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Genauigkeit je Lauf">`;
   for (const g of [0, .25, .5, .75, 1]) s += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(g)}" y2="${y(g)}"
     stroke="var(--grid)"/><text x="${m.l - 8}" y="${y(g) + 4}" text-anchor="end" font-size="11"
     fill="var(--text-secondary)">${g * 100}%</text>`;
@@ -162,7 +163,7 @@ function chart() {
     const i = runs.length === 1 ? 0 : Math.max(0, Math.min(runs.length - 1, Math.round((loc.x - m.l) / (iw / (runs.length - 1)))));
     const r = runs[i];
     xh.setAttribute("x1", x(i)); xh.setAttribute("x2", x(i)); xh.setAttribute("visibility", "visible");
-    tip.innerHTML = `<b>${esc(r.tag)}</b> · ${esc(r.ts)}<br>${r.n} letters, ${r.n_rules} rules${r.note ? " · " + esc(r.note) : ""}<br>` +
+    tip.innerHTML = `<b>${esc(r.tag)}</b> · ${esc(r.ts)}<br>${r.n} Briefe, ${r.n_rules} Regeln${r.note ? " · " + esc(r.note) : ""}<br>` +
       SERIES.map(([k, n]) => `${n}: ${pct(val(r, k))}`).join("<br>");
     const box = host.getBoundingClientRect(), sx = ev.clientX - box.left;
     tip.style.display = "block";
@@ -175,22 +176,22 @@ function chart() {
 
 function rules() {
   const host = document.getElementById("rules");
-  if (!RULES.length) { host.innerHTML = `<p class="empty">No reflection yet: python reflection.py --from v0 --to v1</p>`; return; }
-  host.innerHTML = RULES.map(l => `<p><b>${esc(l.from)} → ${esc(l.to)}</b>: accuracy ${pct(l.baseline_acc)} → ${pct(l.final_acc)}
-    (${l.n_mistakes} mistakes, ${l.n_corrections} user corrections)</p>
-    <table><tr><th>Candidate rule</th><th>Field</th><th class="num">Accuracy</th><th class="num">vs.</th><th>Decision</th></tr>
+  if (!RULES.length) { host.innerHTML = `<p class="empty">Noch keine Reflexion: python reflection.py --from v0 --to v1 ausführen</p>`; return; }
+  host.innerHTML = RULES.map(l => `<p><b>${esc(l.from)} → ${esc(l.to)}</b>: Genauigkeit ${pct(l.baseline_acc)} → ${pct(l.final_acc)}
+    (${l.n_mistakes} Fehler, ${l.n_corrections} Korrekturen durch Nutzende)</p>
+    <table><tr><th>Regelkandidat</th><th>Feld</th><th class="num">Genauigkeit</th><th class="num">gegenüber</th><th>Entscheidung</th></tr>
     ${l.trials.map(t => `<tr><td>${esc(t.rule)}</td><td>${esc(t.field)}</td><td class="num">${pct(t.accuracy)}</td>
-      <td class="num">${pct(t.compared_to)}</td><td class="${t.kept ? "kept" : "rejected"}">${t.kept ? "✓ kept" : "✗ rejected"}</td></tr>`).join("")
-      || `<tr><td colspan="5" class="empty">no candidates proposed</td></tr>`}</table>`).join("");
+      <td class="num">${pct(t.compared_to)}</td><td class="${t.kept ? "kept" : "rejected"}">${t.kept ? "✓ behalten" : "✗ verworfen"}</td></tr>`).join("")
+      || `<tr><td colspan="5" class="empty">keine Kandidaten vorgeschlagen</td></tr>`}</table>`).join("");
 }
 
 function table() {
   const host = document.getElementById("runs");
-  if (!RUNS.length) { host.innerHTML = `<p class="empty">No runs yet.</p>`; return; }
-  host.innerHTML = `<table><tr><th>When</th><th>Run</th><th>Memory</th><th class="num">Letters</th>
-    <th class="num">Overall</th><th class="num">Sender</th><th class="num">Deadline</th><th class="num">Action</th>
-    <th class="num">Deadline miss</th><th class="num">€/letter</th><th>Note</th></tr>` +
-    RUNS.slice().reverse().map(r => `<tr><td>${esc(r.ts)}</td><td>${esc(r.tag)}</td><td>${r.use_memory ? "on" : "off"}</td>
+  if (!RUNS.length) { host.innerHTML = `<p class="empty">Noch keine Läufe.</p>`; return; }
+  host.innerHTML = `<table><tr><th>Zeitpunkt</th><th>Lauf</th><th>Gedächtnis</th><th class="num">Briefe</th>
+    <th class="num">Gesamt</th><th class="num">Absender</th><th class="num">Frist</th><th class="num">Zu tun</th>
+    <th class="num">Frist verfehlt</th><th class="num">€/Brief</th><th>Notiz</th></tr>` +
+    RUNS.slice().reverse().map(r => `<tr><td>${esc(r.ts)}</td><td>${esc(r.tag)}</td><td>${r.use_memory ? "an" : "aus"}</td>
       <td class="num">${r.n}</td><td class="num">${pct(r.overall)}</td><td class="num">${pct(r.accuracy.sender)}</td>
       <td class="num">${pct(r.accuracy.deadline)}</td><td class="num">${pct(r.accuracy.action)}</td>
       <td class="num">${pct(r.deadline_miss_rate)}</td><td class="num">${(r.eur_per_letter ?? 0).toFixed(5)}</td>
@@ -218,7 +219,7 @@ def main():
     parser.add_argument("--no-open", action="store_true")
     args = parser.parse_args()
     path = build()
-    print(f"written to {path}")
+    print(f"geschrieben nach {path}")
     if not args.no_open:
         webbrowser.open(path.resolve().as_uri())
 
