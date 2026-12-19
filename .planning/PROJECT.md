@@ -67,6 +67,21 @@ Ein Brief geht rein, und die Studierende bekommt einen richtigen, mit Quelle bel
 - Entscheidungsprotokoll: `.planning/feedback/2026-12-18-new-workflow.md`. Präsentationsentwurf: https://claude.ai/artifact/3qkk38N82kDazetKy2BLdE
 - Gemeinsames Gedächtnis für Codex: `~/.codex/shared-memory/BriefBuddy.md` spiegelt den GSD-Stand.
 
+## Entwicklungsweise: GSD × Superpowers
+
+Das Projekt wird mit zwei Werkzeugen für Claude Code gebaut. **GSD** ist der Orchestrator, **Superpowers** die Arbeitsweise des programmierenden Agenten.
+
+- **GSD (Get Shit Done)** plant und steuert. Es führt Roadmap, Phasen und Stand in `.planning/`. Es klärt eine Phase (`/gsd-discuss-phase`), schreibt und prüft die Pläne (`/gsd-plan-phase`), teilt sie in Wellen und startet für jeden Plan einen eigenen Executor-Agenten (`/gsd-execute-phase`). Am Ende prüft ein Verifier das Phasenziel gegen den Code.
+- **Superpowers** ist eine Sammlung von Skills dafür, *wie* eine einzelne Aufgabe sauber programmiert wird: `test-driven-development` (zuerst ein fehlschlagender Test, dann der Code, dann aufräumen), `systematic-debugging` (erst die Ursache, dann die Änderung), `verification-before-completion` („fertig“ nur mit frisch ausgeführtem Prüfkommando) und `receiving-code-review`.
+
+**Zusammenspiel:** GSD entscheidet, *was* in welcher Reihenfolge gebaut wird. Superpowers legt fest, *wie* der Agent dabei programmiert. Die beiden rufen sich nicht direkt auf, sondern sind über drei Stellen verbunden:
+
+1. `.planning/config.json` → `agent_skills`: Jeder GSD-Agent lädt beim Start seine Superpowers-Skills. Der Executor, der den Code schreibt, lädt TDD, Debugging und Verifikation. Planer und Planprüfer laden TDD, damit jede Aufgabe mit einem fehlschlagenden Test beginnt. Verifier, Debugger und Code-Fixer bekommen die zu ihrer Rolle passenden Skills.
+2. **PLAN.md**: Der GSD-Planer schreibt die Aufgaben testgetrieben, und jedes Prüfkommando nennt, wann es fehlschlägt (`<fails_when>`). Daran arbeitet der Executor nach dem TDD-Skill entlang.
+3. **SUMMARY.md / VERIFICATION.md**: Die Belege aus `verification-before-completion` (Kommando plus Ausgabe, roter Lauf vor grünem) landen in der SUMMARY. Der GSD-Verifier prüft die Phase dagegen.
+
+TDD liegt allein bei Superpowers: Der eigene TDD-Modus von GSD (`workflow.tdd_mode`) bleibt aus, damit nichts doppelt läuft. Superpowers-Skills, die GSD-Schritte ersetzen würden (brainstorming, writing-plans, executing-plans, subagent-driven-development), werden nicht separat gestartet. Die verbindlichen Regeln stehen in `.claude/CLAUDE.md`.
+
 ## Rahmenbedingungen
 
 - **Zeitplan**: Vorführbarer dünner Ausschnitt bis 05.01.2027 (hochladen → bestätigen → Behörde → Ziel → Karte in der Übersicht; Meilensteine nur angezeigt) — die Fortschrittspräsentation wird bewertet

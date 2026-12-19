@@ -31,6 +31,8 @@ Die Systeme rufen sich nicht direkt auf. Sie verständigen sich über drei Kanä
    - `gsd-verifier`: verification-before-completion
    - `gsd-code-fixer`: receiving-code-review, verification-before-completion
    - `gsd-nyquist-auditor`: test-driven-development
+   - `gsd-planner`, `gsd-plan-checker`: test-driven-development (Pläne beginnen jede Aufgabe mit einem fehlschlagenden Test)
+   - TDD liegt allein bei Superpowers; der GSD-eigene `workflow.tdd_mode` bleibt aus, damit nichts doppelt prüft.
 2. **PLAN.md**: Der GSD-Planer schreibt Aufgaben testgetrieben. Zuerst kommt der fehlschlagende Test, dann die Umsetzung. Jedes `<automated>`-Prüfkommando hat ein `<fails_when>`. Damit hat der Executor die Vorgaben, die `test-driven-development` und `verification-before-completion` brauchen.
 3. **SUMMARY.md / VERIFICATION.md**: Was `verification-before-completion` an Belegen erzeugt (Kommando plus Ausgabe), landet in der SUMMARY. Der GSD-Verifier prüft die Phase dagegen.
 
