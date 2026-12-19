@@ -8,11 +8,16 @@ import time
 import uuid
 
 import db
+import privacy
+from extractor import FIELDS
+from grader import normalize_date
 from harness import load_harness
 from memory import Memory
 import pipeline
 
 SEND_REQUIRED_MESSAGE = "Ohne Senden kann der Lotse den Brief nicht lesen."
+LEARN_REQUIRED_MESSAGE = ("Für diesen Brief liegt keine Einwilligung zum Lernen vor. "
+                          "Es wurde nichts gespeichert.")
 
 
 class CoreError(Exception):
@@ -82,6 +87,30 @@ class Lotse:
         result["saved"] = consent["store"]
         result["memory_size"] = self.memory.count()
         return result
+
+    def correct_letter(self, letter_id, field, value):
+        """Store one corrected field in the memory; only with the letter's learning consent."""
+        if field not in FIELDS:
+            raise CoreError("Feld muss sender, deadline oder action sein.")
+        row = self.conn.execute(
+            "SELECT id, letter_type, masked_text, pred_json, consent_learn FROM letter"
+            " WHERE id = ?", (letter_id,)).fetchone()
+        if row is None:
+            raise NotFound("Unbekannter Brief.")
+        if row["consent_learn"] != 1:  # before any write (D-04)
+            raise ConsentError("learn", LEARN_REQUIRED_MESSAGE)
+        right = normalize_date(value) if field == "deadline" else str(value).strip()
+        if right is not None:
+            right = privacy.mask(right)  # typed corrections are stored masked too (DATA-03)
+        wrong = json.loads(row["pred_json"])[field]
+        with db.tx(self.conn):
+            self.memory.add(source_id=f"user-{letter_id}", letter_type=row["letter_type"],
+                            masked_text=row["masked_text"], field=field, wrong=wrong,
+                            right=right, letter_id=letter_id)
+            self.conn.execute("UPDATE letter SET corrected_at = ? WHERE id = ?",
+                              (time.strftime("%Y-%m-%dT%H:%M:%S"), letter_id))
+        return {"letter_id": letter_id, "field": field, "wrong": wrong, "right": right,
+                "saved": True, "memory_size": self.memory.count()}
 
     def close(self):
         self.conn.close()

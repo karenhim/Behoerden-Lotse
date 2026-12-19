@@ -3,7 +3,8 @@ import io
 import json
 from datetime import date
 
-from correct import apply_correction
+import pytest
+
 from extractor import SCHEMA, build_messages
 from grader import grade, normalize_date, sender_correct, word_overlap
 from harness import Harness, load_harness
@@ -194,19 +195,25 @@ def test_reflection_strict_rejects_neutral_rule(isolated, fake_llm_cls):
     assert log["rules"] == [] and log["final_acc"] == log["baseline_acc"]
 
 
-def test_correction_with_and_without_consent(tmp_path):
-    gold_path = tmp_path / "letters.jsonl"
-    gold_path.write_text("", encoding="utf-8")
-    memory = Memory(tmp_path / "m.db")
-    result = {"id": "abc", "letter_type": "finanzamt", "masked_text": "Finanzamt ...",
-              "prediction": {"sender": "Finanzamt X", "deadline": None, "action": "Pay"},
-              "corrected": False}
+def test_correction_with_and_without_consent(lotse, letter_file):
+    import hashlib
 
-    apply_correction(dict(result), "deadline", "15.01.2027", False, memory, gold_path)
-    assert memory.count() == 0 and gold_path.read_text(encoding="utf-8") == ""
+    import core
 
-    out = apply_correction(dict(result), "deadline", "15.01.2027", True, memory, gold_path)
-    assert out["corrected"] and memory.count() == 1
-    entry = json.loads(gold_path.read_text(encoding="utf-8"))
-    assert entry["id"] == "user-abc" and entry["gold"]["deadline"] == "2027-01-15"
-    assert memory.all()[0]["source_id"] == entry["id"]   # eval excludes its own correction
+    def gold_hash():
+        return hashlib.sha256(GOLD_PATH.read_bytes()).hexdigest()
+
+    before = gold_hash()
+    gold = {"sender": "Finanzamt X", "deadline": "2027-01-15", "action": "Unterlagen senden"}
+    path = letter_file("Finanzamt Korrekturprobe\nBitte Unterlagen senden. Frist: 15.01.2027\n",
+                       gold)
+    refused = lotse.start_letter(path, send=True, store=True, learn=False)["id"]
+    with pytest.raises(core.ConsentError):
+        lotse.correct_letter(refused, "deadline", "15.01.2027")
+    assert lotse.memory.count() == 0
+
+    allowed = lotse.start_letter(path, send=True, store=True, learn=True)["id"]
+    lotse.correct_letter(allowed, "deadline", "15.01.2027")
+    assert lotse.memory.count() == 1
+    assert lotse.memory.all()[0]["source_id"] == f"user-{allowed}"  # eval excludes its own
+    assert gold_hash() == before                                    # D-20: gold untouched

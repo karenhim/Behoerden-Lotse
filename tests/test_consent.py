@@ -126,3 +126,120 @@ def test_photo_bytes_never_stored(lotse, tmp_path, monkeypatch):
     photo.write_bytes(b"\x89PNG\r\n\x1a\n" + b"FOTO-MARKER-7f3a" * 100)
     lotse.start_letter(photo, send=True, store=True, learn=True)
     assert b"FOTO-MARKER-7f3a" not in db_bytes(lotse)
+
+
+# --- Aufgabe 2: Korrektur nur mit Lern-Einwilligung, atomar ------------------------------------
+
+def corrections(lotse):
+    return [dict(r) for r in lotse.conn.execute("SELECT * FROM corrections ORDER BY id")]
+
+
+def corrected_at(lotse, letter_id):
+    return lotse.conn.execute("SELECT corrected_at FROM letter WHERE id = ?",
+                              (letter_id,)).fetchone()[0]
+
+
+def test_correct_without_learn_consent_stores_nothing(lotse, letter_file):
+    letter_id = stored_letter(lotse, letter_file, learn=False)
+    with pytest.raises(core.ConsentError) as err:
+        lotse.correct_letter(letter_id, "deadline", "15.01.2027")
+    assert err.value.which == "learn"
+    assert err.value.message == core.LEARN_REQUIRED_MESSAGE
+    assert count(lotse, "corrections") == 0
+    assert corrected_at(lotse, letter_id) is None
+
+
+def test_correct_with_consent_stores_one_row(lotse, letter_file):
+    letter_id = stored_letter(lotse, letter_file)
+    out = lotse.correct_letter(letter_id, "deadline", "15.01.2027")
+    assert out["right"] == "2027-01-15" and out["saved"] is True
+    rows = corrections(lotse)
+    assert len(rows) == 1
+    assert rows[0]["source_id"] == f"user-{letter_id}"
+    assert rows[0]["letter_id"] == letter_id and rows[0]["origin"] == "user"
+    assert corrected_at(lotse, letter_id) is not None
+    lotse.correct_letter(letter_id, "deadline", "20.02.2027")
+    rows = corrections(lotse)
+    assert len(rows) == 1 and rows[0]["right"] == "2027-02-20"
+
+
+def test_correction_value_is_masked(lotse, letter_file):
+    letter_id = stored_letter(lotse, letter_file)
+    out = lotse.correct_letter(letter_id, "sender",
+                               "Herrn Jürgen Müller, IBAN DE12 1001 0010 0123 4567 89")
+    stored = corrections(lotse)[0]["right"]
+    for value in (out["right"], stored):
+        assert "[NAME]" in value and "[IBAN]" in value
+        assert "Müller" not in value and "DE12 1001" not in value
+    data = db_bytes(lotse)
+    for raw in ("Jürgen Müller", "Müller", "DE12 1001"):
+        assert raw.encode("utf-8") not in data, raw
+    assert lotse.correct_letter(letter_id, "deadline", "15.01.2027")["right"] == "2027-01-15"
+
+
+def test_correct_unknown_letter_raises_not_found(lotse):
+    with pytest.raises(core.NotFound):
+        lotse.correct_letter("gibtsnicht", "deadline", "15.01.2027")
+
+
+def test_correct_rejects_unknown_field(lotse, letter_file):
+    letter_id = stored_letter(lotse, letter_file)
+    with pytest.raises(core.CoreError):
+        lotse.correct_letter(letter_id, "iban", "x")
+    assert count(lotse, "corrections") == 0
+
+
+def test_failed_save_is_rolled_back(lotse, letter_file):
+    letter_id = stored_letter(lotse, letter_file)
+    lotse.conn.execute("CREATE TEMP TRIGGER boom BEFORE UPDATE ON letter "
+                       "BEGIN SELECT RAISE(ABORT, 'boom'); END")
+    with pytest.raises(sqlite3.Error):
+        lotse.correct_letter(letter_id, "deadline", "15.01.2027")
+    assert count(lotse, "corrections") == 0
+    assert corrected_at(lotse, letter_id) is None
+    assert lotse.conn.in_transaction is False
+
+
+def test_failed_letter_save_is_rolled_back(lotse, letter_file):
+    path = letter_file(SIMPLE, GOLD)
+    # (a) Fehler beim letter-INSERT: nichts bleibt, die Verbindung bleibt nutzbar
+    lotse.conn.execute("CREATE TEMP TRIGGER boom_letter AFTER INSERT ON letter "
+                       "BEGIN SELECT RAISE(ABORT, 'boom'); END")
+    with pytest.raises(sqlite3.Error):
+        lotse.start_letter(path, send=True, store=True, learn=True)
+    assert count(lotse, "letter") == 0 and count(lotse, "corrections") == 0
+    assert lotse.conn.in_transaction is False
+    lotse.conn.execute("DROP TRIGGER boom_letter")
+    lotse.start_letter(path, send=True, store=True, learn=True)
+    assert count(lotse, "letter") == 1
+
+    # (b) Modellaufruf bricht nach der Extraktion ab: keine Briefzeile
+    base = type(lotse.llm)
+
+    class Boom(base):
+        def __call__(self, *, purpose="", **kw):
+            if purpose == "explainer":
+                raise RuntimeError("kein Modell")
+            return super().__call__(purpose=purpose, **kw)
+
+    lotse.llm = Boom(lotse.llm.gold)
+    with pytest.raises(RuntimeError):
+        lotse.start_letter(path, send=True, store=True, learn=True)
+    assert count(lotse, "letter") == 1  # nur die Zeile aus (a), keine neue
+    assert lotse.conn.in_transaction is False
+
+
+def test_correct_cli_uses_stored_consent(lotse, letter_file, tmp_path, capsys):
+    import correct
+    db_path = str(tmp_path / "lotse.db")
+    with_learn = stored_letter(lotse, letter_file, learn=True)
+    correct.main([with_learn, "--field", "deadline", "--value", "2027-01-15", "--db", db_path])
+    assert "Gespeichert" in capsys.readouterr().out
+    assert count(lotse, "corrections") == 1
+
+    no_learn = stored_letter(lotse, letter_file, learn=False)
+    with pytest.raises(SystemExit) as exit_info:
+        correct.main([no_learn, "--field", "deadline", "--value", "2027-01-15", "--db", db_path])
+    assert exit_info.value.code == 1
+    assert core.LEARN_REQUIRED_MESSAGE in capsys.readouterr().out
+    assert count(lotse, "corrections") == 1
