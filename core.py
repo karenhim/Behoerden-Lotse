@@ -4,8 +4,10 @@ core.py is the only module that opens write transactions (db.tx). The model call
 (pipeline.analyze) always happens before a transaction is opened, never inside one.
 """
 import json
+import sqlite3
 import time
 import uuid
+from pathlib import Path
 
 import db
 import privacy
@@ -144,6 +146,48 @@ class Lotse:
             "eur_per_letter": round(cost, 6) if cost is not None else None,
             "seconds_per_letter": round(seconds, 1) if seconds is not None else None,
         }
+
+    def import_legacy(self, source_path, dry_run=False):
+        """Take the old data/memory.db corrections over as origin='legacy' (D-10, D-17).
+
+        The source is opened read-only. One transaction inserts everything or nothing;
+        rows whose (source_id, field) already exist are skipped, so a second run changes
+        nothing. created_at stays as it was, so the old rows never count as new user input.
+        """
+        src = Path(source_path)
+        if not src.is_file():
+            raise NotFound(f"Keine Datei {src}: nichts zu importieren.")
+        source = sqlite3.connect(src.resolve().as_uri() + "?mode=ro", uri=True)
+        try:
+            rows = source.execute(
+                "SELECT source_id, letter_type, masked_text, field, wrong, right, created_at"
+                " FROM corrections ORDER BY id").fetchall()
+        except sqlite3.OperationalError as exc:
+            raise CoreError(f"{src} hat keine lesbare Tabelle corrections: {exc}") from exc
+        finally:
+            source.close()
+
+        if dry_run:  # count what would be inserted; write nothing
+            known = {(r["source_id"], r["field"]) for r in
+                     self.conn.execute("SELECT source_id, field FROM corrections")}
+            fresh, seen = 0, set()
+            for row in rows:
+                key = (row[0], row[3])
+                if row[0] is None or (key not in known and key not in seen):
+                    fresh += 1
+                seen.add(key)
+            return {"read": len(rows), "inserted": fresh, "skipped": len(rows) - fresh,
+                    "dry_run": True}
+
+        before = self.memory.count()
+        with db.tx(self.conn):
+            self.conn.executemany(
+                "INSERT INTO corrections (source_id, letter_type, masked_text, field, wrong,"
+                " right, created_at, origin) VALUES (?, ?, ?, ?, ?, ?, ?, 'legacy')"
+                " ON CONFLICT(source_id, field) DO NOTHING", [tuple(r) for r in rows])
+            inserted = self.memory.count() - before
+        return {"read": len(rows), "inserted": inserted, "skipped": len(rows) - inserted,
+                "dry_run": False}
 
     def close(self):
         self.conn.close()

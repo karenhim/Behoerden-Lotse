@@ -7,6 +7,8 @@ Useful before the pilot has real users: it fills memory so that
 something. Each entry keeps its letter id as source_id, and the eval excludes a
 letter's own corrections while testing it, so the gain comes only from *other*,
 similar letters (leave-one-out), never from replaying the answer.
+
+Die erzeugten Korrekturen sind synthetisch und werden als Altbestand markiert, nie als Nutzerdaten.
 """
 import argparse
 
@@ -25,7 +27,7 @@ def seed(tag, memory, gold_path=None):
             continue
         memory.add(source_id=m["id"], letter_type=m["letter_type"],
                    masked_text=mask(texts[m["id"]]), field=m["field"],
-                   wrong=m["predicted"], right=m["gold"])
+                   wrong=m["predicted"], right=m["gold"], origin="legacy")
         added += 1
     return added
 
