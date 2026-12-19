@@ -12,6 +12,7 @@ import privacy
 from extractor import FIELDS
 from grader import normalize_date
 from harness import load_harness
+from ics import make_ics
 from memory import Memory
 import pipeline
 
@@ -111,6 +112,38 @@ class Lotse:
                               (time.strftime("%Y-%m-%dT%H:%M:%S"), letter_id))
         return {"letter_id": letter_id, "field": field, "wrong": wrong, "right": right,
                 "saved": True, "memory_size": self.memory.count()}
+
+    def ics_for(self, letter_id):
+        """Calendar file from the stored values; None without stored deadline (A11)."""
+        row = self.conn.execute(
+            "SELECT consent_store, pred_json, explanation_text FROM letter WHERE id = ?",
+            (letter_id,)).fetchone()
+        if row is None:
+            raise NotFound("Unbekannter Brief.")
+        if not row["consent_store"] or not row["pred_json"]:
+            return None
+        pred = json.loads(row["pred_json"])
+        if not pred.get("deadline"):
+            return None
+        return make_ics(pred["deadline"], f"Frist: {pred['action']}",
+                        f"{pred['sender']}\n{row['explanation_text']}")
+
+    def pilot_stats(self):
+        """Correction rate over letters with learning consent, plus cost and time averages."""
+        one = lambda sql: self.conn.execute(sql).fetchone()[0]  # noqa: E731 (fixed queries)
+        results = one("SELECT COUNT(*) FROM letter")
+        learn_consented = one("SELECT COUNT(*) FROM letter WHERE consent_learn = 1")
+        corrected = one("SELECT COUNT(*) FROM letter WHERE corrected_at IS NOT NULL")
+        cost = one("SELECT AVG(cost_eur) FROM letter")
+        seconds = one("SELECT AVG(seconds) FROM letter")
+        return {
+            "results": results,
+            "learn_consented": learn_consented,
+            "corrected": corrected,
+            "correction_rate": round(corrected / learn_consented, 3) if learn_consented else None,
+            "eur_per_letter": round(cost, 6) if cost is not None else None,
+            "seconds_per_letter": round(seconds, 1) if seconds is not None else None,
+        }
 
     def close(self):
         self.conn.close()

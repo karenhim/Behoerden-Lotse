@@ -1,29 +1,25 @@
-"""One letter end to end: read -> mask -> extract -> explain -> result card + .ics.
+"""Ein Brief von Anfang bis Ende: lesen, schwärzen, extrahieren, erklären, Ergebniskarte.
 
-    python pipeline.py path/to/letter.jpg
-    python pipeline.py gold/samples/finanzamt_01.txt --lang de
-    python pipeline.py letter.pdf --harness v2 --no-memory
+    python pipeline.py gold/samples/finanzamt_01.txt --send
+    python pipeline.py brief.jpg --send --store --learn
+    python pipeline.py brief.pdf --send --harness v2 --no-memory --lang de
 
-The original file is only read, never copied. What is stored is the masked text
-and the result (data/results/<id>.json), which correct.py needs for corrections.
+Ohne --send wird nichts gelesen: Der Brief muss zur Analyse an das Modell gesendet
+werden. --store speichert die geschwärzte Auswertung, --learn erlaubt zusätzlich, aus
+Korrekturen zu lernen (nur zusammen mit --store). Die Originaldatei wird nur gelesen,
+nie kopiert; es entstehen keine Ergebnis- oder Kalenderdateien.
 """
 import argparse
-import json
 import time
 import uuid
 
-from config import CONFIG, DATA_DIR
+from config import CONFIG
 from explainer import explain
 from extractor import FIELDS, extract
 from harness import load_harness
-from ics import make_ics
 from llm import LLM
-from memory import Memory
 from ocr import read_letter
 from privacy import mask
-
-RESULTS_DIR = DATA_DIR / "results"
-ICS_DIR = DATA_DIR / "ics"
 
 
 def analyze(path, harness, llm, memory, language=None):
@@ -51,57 +47,55 @@ def analyze(path, harness, llm, memory, language=None):
     }
 
 
-def process(path, harness, llm, memory, language=None):
-    """CLI path only (python pipeline.py); removed in plan 01-03."""
-    result = analyze(path, harness, llm, memory, language)
-    result["corrected"] = False
-    result["ics"] = None
-    pred, explanation = result["prediction"], result["explanation"]
-    if pred["deadline"]:
-        ICS_DIR.mkdir(parents=True, exist_ok=True)
-        ics_path = ICS_DIR / f"{result['id']}.ics"
-        ics_path.write_text(make_ics(pred["deadline"], f"Deadline: {pred['action']}",
-                                     f"{pred['sender']}\n{explanation['text']}"), encoding="utf-8")
-        result["ics"] = str(ics_path)
-
-    RESULTS_DIR.mkdir(parents=True, exist_ok=True)
-    (RESULTS_DIR / f"{result['id']}.json").write_text(
-        json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
-    return result
-
-
 def format_card(result):
     p, c = result["prediction"], result["confidence"]
     lines = [
-        f"Result {result['id']}  ({result['letter_type']}, harness {result['harness_version']})",
+        f"Ergebnis {result['id']}  ({result['letter_type']}, Harness {result['harness_version']})",
         "-" * 60,
-        f"Sender    {p['sender']}   [{c['sender']:.0%}]",
-        f"Deadline  {p['deadline'] or '-'}   [{c['deadline']:.0%}]",
-        f"Action    {p['action']}   [{c['action']:.0%}]",
+        f"Absender  {p['sender']}   [{c['sender']:.0%}]",
+        f"Frist     {p['deadline'] or 'keine Frist gefunden'}   [{c['deadline']:.0%}]",
+        f"Zu tun    {p['action']}   [{c['action']:.0%}]",
         "",
         result["explanation"]["text"],
         f"({result['explanation']['label']})",
         "-" * 60,
-        f"Calendar file: {result['ics'] or 'none (no deadline)'}",
-        f"{result['tokens']} tokens, EUR {result['cost_eur']:.4f}, {result['seconds']}s",
-        f"Wrong field? python correct.py {result['id']} --field deadline --value 2027-01-15",
+        "Gespeichert (geschwärzt)" if result["saved"] else "Nicht gespeichert",
     ]
+    if result["saved"] and p["deadline"]:
+        lines.append(f"Kalender: http://localhost:8000/ics/{result['id']}")
+    lines.append(f"{result['tokens']} Tokens, EUR {result['cost_eur']:.4f}, {result['seconds']}s")
+    if result["consent"]["learn"]:
+        lines.append(f"Falsche Angabe? python correct.py {result['id']} --field deadline "
+                     "--value 2027-01-15")
     return "\n".join(lines)
 
 
-def main():
+def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("letter", help=".txt, .pdf, .jpg, .png or .webp")
+    parser.add_argument("letter", help=".txt, .pdf, .jpg, .png oder .webp")
     parser.add_argument("--harness", default="v0")
     parser.add_argument("--lang", choices=["en", "de"], default=CONFIG["explanation_language"])
-    parser.add_argument("--no-memory", action="store_true", help="ignore past corrections")
-    args = parser.parse_args()
+    parser.add_argument("--no-memory", action="store_true", help="frühere Korrekturen ignorieren")
+    parser.add_argument("--send", action="store_true", help="Brief zur Analyse an das Modell senden")
+    parser.add_argument("--store", action="store_true", help="geschwärzte Auswertung speichern")
+    parser.add_argument("--learn", action="store_true",
+                        help="aus Korrekturen lernen (nur mit --store)")
+    parser.add_argument("--db", default=None, help="Pfad zur Datenbank (Standard: data/lotse.db)")
+    args = parser.parse_args(argv)
 
-    harness = load_harness(args.harness)
-    if args.no_memory:
-        harness.use_memory = False
-    print(format_card(process(args.letter, harness, LLM(), Memory(), args.lang)))
+    import core  # inside main: core imports pipeline (no circular import at load time)
+    if not args.send:
+        print(f"{core.SEND_REQUIRED_MESSAGE} Mit --send senden.")
+        raise SystemExit(2)
+
+    lotse = core.Lotse.open(args.db, LLM(), args.harness)
+    try:
+        result = lotse.start_letter(args.letter, send=True, store=args.store, learn=args.learn,
+                                    lang=args.lang, use_memory=not args.no_memory)
+    finally:
+        lotse.close()
+    print(format_card(result))
 
 
 if __name__ == "__main__":

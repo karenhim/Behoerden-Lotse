@@ -1,7 +1,7 @@
 """Turn traces into numbers, and pilot results into the correction rate.
 
     python analysis.py --harness v0        # gold-set metrics for one version
-    python analysis.py --pilot             # correction rate over real uses (data/results)
+    python analysis.py --pilot             # correction rate over real uses (data/lotse.db)
 
 Writes analysis/<tag>.json. Prints a budget warning when the last 7 days of
 API usage (data/usage.jsonl) cost more than weekly_budget_eur.
@@ -12,10 +12,10 @@ from collections import defaultdict
 from datetime import datetime, timedelta
 from pathlib import Path
 
+import core
 from config import CONFIG
 from extractor import FIELDS
 from llm import USAGE_PATH
-from pipeline import RESULTS_DIR
 from sweep import load_traces, summarize, tag_for
 
 HERE = Path(__file__).parent
@@ -85,19 +85,15 @@ def analyse(version, use_memory=True):
     return analysis
 
 
-def pilot_stats():
-    """Correction rate: share of real results that a user corrected."""
-    results = [json.loads(p.read_text(encoding="utf-8")) for p in RESULTS_DIR.glob("*.json")] \
-        if RESULTS_DIR.exists() else []
-    n = len(results)
-    corrected = sum(1 for r in results if r.get("corrected"))
-    return {
-        "results": n,
-        "corrected": corrected,
-        "correction_rate": round(corrected / n, 3) if n else None,
-        "eur_per_letter": round(sum(r["cost_eur"] for r in results) / n, 6) if n else None,
-        "seconds_per_letter": round(sum(r["seconds"] for r in results) / n, 1) if n else None,
-    }
+def pilot_stats(conn=None):
+    """Correction rate over real uses; the numbers come from the core (data/lotse.db)."""
+    if conn is None:
+        lotse = core.Lotse.open()
+        try:
+            return lotse.pilot_stats()
+        finally:
+            lotse.close()
+    return core.Lotse(conn, None).pilot_stats()
 
 
 def format_report(a):

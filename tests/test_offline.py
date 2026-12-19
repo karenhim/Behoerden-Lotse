@@ -217,3 +217,10 @@ def test_correction_with_and_without_consent(lotse, letter_file):
     assert lotse.memory.count() == 1
     assert lotse.memory.all()[0]["source_id"] == f"user-{allowed}"  # eval excludes its own
     assert gold_hash() == before                                    # D-20: gold untouched
+
+
+def test_ics_no_injection():
+    ics = make_ics("2027-01-15", "Pay\r\nATTENDEE:mailto:x@y.z", "d")
+    lines = ics.split("\r\n")
+    assert not any(line.startswith("ATTENDEE") for line in lines)
+    assert not any("\r" in line for line in lines)

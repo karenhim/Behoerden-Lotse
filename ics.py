@@ -5,7 +5,8 @@ from datetime import date, timedelta
 
 
 def _escape(text):
-    return (text or "").replace("\\", "\\\\").replace(";", r"\;").replace(",", r"\,") \
+    text = (text or "").replace("\r\n", "\n").replace("\r", "\n")
+    return text.replace("\\", "\\\\").replace(";", r"\;").replace(",", r"\,") \
         .replace("\n", r"\n")
 
 
@@ -16,7 +17,7 @@ def make_ics(deadline_iso, summary, description=""):
         "VERSION:2.0",
         "PRODID:-//Behoerden-Lotse//EN",
         "BEGIN:VEVENT",
-        f"UID:{uuid.uuid4()}@briefbuddy",
+        f"UID:{uuid.uuid4()}@behoerden-lotse",
         f"DTSTAMP:{time.strftime('%Y%m%dT%H%M%SZ', time.gmtime())}",
         f"DTSTART;VALUE=DATE:{day:%Y%m%d}",
         f"DTEND;VALUE=DATE:{day + timedelta(days=1):%Y%m%d}",
