@@ -182,7 +182,7 @@ dd {
 }
 
 .fehler {
-  border-left: 6px solid var(--rot);
+  border: 2px solid var(--rot);
   white-space: pre-wrap;
 }
 
