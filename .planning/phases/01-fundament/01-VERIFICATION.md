@@ -1,8 +1,8 @@
 ---
 phase: 01-fundament
-verified: 2026-12-19T13:00:00Z
-status: gaps_found
-score: 5/7 must-haves verified
+verified: 2026-12-19T23:30:00Z
+status: human_needed
+score: 8/8 must-haves verified
 covered_files:
   - .planning/phases/01-fundament/01-01-PLAN.md
   - .planning/phases/01-fundament/01-01-SUMMARY.md
@@ -22,6 +22,10 @@ covered_files:
   - .planning/phases/01-fundament/01-08-SUMMARY.md
   - .planning/phases/01-fundament/01-09-PLAN.md
   - .planning/phases/01-fundament/01-09-SUMMARY.md
+  - .planning/phases/01-fundament/01-10-PLAN.md
+  - .planning/phases/01-fundament/01-10-SUMMARY.md
+  - .planning/phases/01-fundament/01-11-PLAN.md
+  - .planning/phases/01-fundament/01-11-SUMMARY.md
   - README.md
   - analysis.py
   - app.py
@@ -35,6 +39,7 @@ covered_files:
   - migrations/001_init.sql
   - pipeline.py
   - requirements.txt
+  - tests/test_design.py
   - viewer.py
   - web/static/app.css
   - web/static/app.js
@@ -43,33 +48,34 @@ covered_files:
   - web/templates/learn.html
   - web/templates/overview.html
   - web/templates/upload.html
-covered_digest: "v4:sha256:4019da6f277ecd396af28c259be0a0b751c55c81d3dde40f78a99f7e48a5a186"
+covered_digest: "v4:sha256:f2c053be30b5c22e1d5a40098f3248bb6269f9715bbc2c38647769d8aeeccfb4"
 behavior_unverified: 0
 overrides_applied: 0
-gaps:
-  - truth: "Statische Dateien werden sicher ausgeliefert (Plan 01-05, D-22): kein Zugriff außerhalb von web/static, kein Dateisystemzugriff auf fremde Pfade"
-    status: failed
-    reason: "CR-01 (Critical, bestätigt): Pfade wie /static///host/share/x.css werden in app.py:_static zu einem UNC-Pfad, bevor die Enthaltenseins-Prüfung greift. Path.resolve() greift dann auf den Fremdrechner zu (SMB/NTLM). Inhalte werden nicht ausgeliefert (die Prüfung is_relative_to antwortet 404), aber der Zugriff erfolgt davor. Von einer fremden Seite per <img>/<link> auslösbar, weil GET weder Origin noch X-Lotse braucht und der Host stimmt."
-    artifacts:
-      - path: "app.py"
-        issue: "Zeile 169-172: (STATIC / rel).resolve() vor jeder Prüfung auf absolute oder UNC-Pfade; rel mit führendem // oder \\\\ ersetzt das Basisverzeichnis"
-      - path: "tests/test_design.py"
-        issue: "test_static_traversal_is_blocked deckt keine Fälle mit führendem // oder Laufwerksbuchstaben ab"
-    missing:
-      - "Vor resolve(): rel in Segmente zerlegen und ablehnen, wenn es mit / beginnt, ':' enthält oder ein Segment '.' oder '..' ist (Fix-Vorschlag steht in 01-REVIEW.md CR-01)"
-      - "Tests für /static///host/share/x.css, /static//x.css und /static/C:/Windows/win.ini (alle 404, ohne Dateisystemzugriff außerhalb von STATIC)"
-  - truth: "Der Bestand aus data/memory.db ist in data/lotse.db importiert; ein zweiter Lauf ändert nichts (Roadmap-Erfolgskriterium 3, Plan 01-04 Wahrheit 43)"
-    status: partial
-    reason: "Der Mechanismus ist belegt (siehe Tabelle), aber der echte Import wurde absichtlich nicht ausgeführt (Datensicherheit). Stand: data/lotse.db hat user_version 1 und 0 Zeilen in letter, corrections und usage; data/memory.db hat 11 Korrekturen. Das ist eine Handlung der Nutzerin, kein Codefehler."
-    artifacts:
-      - path: "data/lotse.db"
-        issue: "enthält noch keine importierten Altbestandszeilen (0 von 11)"
-    missing:
-      - "python import_memory.py --dry-run (meldet 11 einzufügen), dann python import_memory.py, danach --dry-run erneut (muss inserted=0 melden)"
+re_verification:
+  previous_status: gaps_found
+  previous_score: 5/7
+  gaps_closed:
+    - "Statische Dateien werden sicher ausgeliefert (Plan 01-05, D-22): kein Zugriff außerhalb von web/static, kein Dateisystemzugriff auf fremde Pfade (CR-01)"
+    - "Der Bestand aus data/memory.db ist in data/lotse.db importiert; ein zweiter Lauf ändert nichts (Roadmap-Erfolgskriterium 3)"
+  gaps_remaining: []
+  regressions: []
+advisory:
+  - finding: "WR-10: Windows-Gerätenamen (NUL, COM1 ohne Endung) und Punkt/Leerzeichen am Segmentende erreichen resolve(); ein reiner Gerätename wird lexikalisch zu \\\\.\\NUL abgebildet"
+    category: security
+    reason: "Kein Ausbruch aus web/static, kein Netz- oder UNC-Zugriff, Antwort 404 (is_relative_to bzw. STATIC_TYPES lehnen ab). Im Plan 01-10 als T-01-44 bewusst akzeptiert. Behebung wäre eine positive Segmentliste oder ntpath.isreserved vor resolve(); Disposition in 01-REVIEW-DISPOSITION.md steht auf open."
+    evidence_status: "reproduziert per ntpath.abspath (lexikalisch, ohne Dateisystemzugriff); kein Test rot"
+  - finding: "IN-13/IN-14: zweite Verteidigungslinie is_relative_to ist nicht isoliert getestet; Test-Rekorder deckt nur vier Path-Methoden ab"
+    category: other
+    reason: "Testqualität, keine Funktionslücke; die Mutationsprüfung zeigt, dass die neuen Tests die erste Linie wirksam bewachen"
+    evidence_status: "none provided"
+  - finding: "Roadmap führt Phase 1 als Mode: mvp, das Phasenziel ist aber keine User Story (user-story.validate: valid=false)"
+    category: other
+    reason: "Pläne und erste Verifikation sind Standard-Phasen; verifiziert wurde zielrückwärts im Standardverfahren, ohne Abschnitt User Flow Coverage. Entweder den Modus in ROADMAP.md entfernen oder das Ziel per /gsd-mvp-phase 1 als User Story fassen."
+    evidence_status: "gsd-tools query user-story.validate → valid: false"
 human_verification:
-  - test: "Echten Altbestand importieren"
-    expected: "python import_memory.py meldet inserted=11 (read=11); ein anschließendes python import_memory.py --dry-run meldet inserted=0; Lern-Dashboard zeigt Altbestand 11 und die Behördenübersicht zeigt keine Altbestandszeile"
-    why_human: "Schreibt in die echte Nutzerdatenbank data/lotse.db; wurde bewusst nicht automatisch ausgeführt"
+  - test: "Altbestand im Lern-Dashboard sichtbar (Plan 01-11 human-check)"
+    expected: "python app.py starten, Reiter „Lern-Dashboard“: „Altbestand (importiert): 11“; Reiter „Behördenübersicht“: keine Zeile durch den Import"
+    why_human: "Sichtprüfung im Browser; die Daten selbst sind per Lesezugriff belegt (11 Zeilen origin='legacy', 0 Briefe)"
   - test: "Gestaltung gegen die Präsentation prüfen (Plan 01-05)"
     expected: "python app.py --offline, http://127.0.0.1:8000: Schrift (Public Sans), Farben, Tab-Fokus immer sichtbar, bei Handybreite einspaltig und nichts abgeschnitten"
     why_human: "Visueller Eindruck und Vergleich mit dem Folienentwurf lassen sich nicht per grep prüfen"
@@ -77,133 +83,175 @@ human_verification:
     expected: "Ohne Häkchen erscheint die Meldung zum Senden; Lernen ist gesperrt, bis Speichern angekreuzt ist; Beispielbrief mit allen drei Häkchen, Frist korrigieren zeigt 'Gespeichert'; Foto-aufnehmen-Knopf öffnet auf dem Handy die Kamera"
     why_human: "Browserverhalten und Kamerazugriff (capture) sind ohne Gerät nicht testbar"
   - test: "Drei Reiter durchklicken (Plan 01-07)"
-    expected: "Brief mit allen Einwilligungen und einer nur mit Senden prüfen; Behördenübersicht zeigt nur den gespeicherten Brief; Lern-Dashboard zeigt Zahlen, Altbestand und Baseline v0"
+    expected: "Brief mit allen Einwilligungen und einen nur mit Senden prüfen; Behördenübersicht zeigt nur den gespeicherten Brief; Lern-Dashboard zeigt Zahlen, Altbestand und Baseline v0"
     why_human: "Ende-zu-Ende-Bedienung im Browser"
   - test: "python sweep.py, python viewer.py, README lesen (Plan 01-09)"
     expected: "Deutsche Baseline-Seite erscheint im Lern-Dashboard; README ist verständlich und die Schnellstart-Befehle laufen"
     why_human: "sweep.py ruft das Modell auf (Kosten, API-Schlüssel); Verständlichkeit der README ist Urteilssache"
 ---
 
-# Phase 1: Fundament, Verifikationsbericht
+# Phase 1: Fundament, Verifikationsbericht (Re-Verifikation)
 
 **Phasenziel:** Die App läuft ohne Pilot auf einer einzigen SQLite-Datenbank und einer deutschen Oberfläche mit drei Reitern, der Einwilligungs-Fehler ist behoben, und alle Fachfunktionen liegen in einem gemeinsamen Kern, den Web-App und spätere Zugänge aufrufen.
 **Verifiziert:** 2026-12-19
-**Status:** gaps_found
-**Re-Verifikation:** Nein, erste Verifikation
+**Status:** human_needed
+**Re-Verifikation:** Ja, nach den Lückenschluss-Plänen 01-10 (CR-01) und 01-11 (Altbestand-Import)
 
 ## Zusammenfassung
 
-Die fünf Roadmap-Erfolgskriterien sind im Code und in den Tests im Kern erfüllt. Zwei Punkte verhindern ein sauberes "bestanden":
+Beide Lücken aus der ersten Verifikation sind im Code bzw. in den echten Daten geschlossen. Ich habe das selbst geprüft und nicht aus den SUMMARYs übernommen:
 
-1. **CR-01 (Critical, offen, bestätigt):** Die statische Route lässt UNC-Pfade durch. Ich habe die Pfadbildung selbst nachvollzogen (`PureWindowsPath('C:/x/web/static') / '//evil/share/x.css'` ergibt `\\evil\share\x.css`, unter Python 3.14.6; ich habe keinen Netzzugriff ausgelöst). Der Befund trifft keines der fünf Erfolgskriterien wörtlich, aber die Plan-Zusage "statische Dateien sicher ausliefern" (01-05, D-22) und die Windows-Zielplattform. Die Behebung ist klein und im Review fertig beschrieben. Ich werte ihn als Blocker für den Phasenabschluss, nicht für den Fortschritt der Demo-Arbeit: Er sollte vor dem Weitergehen geschlossen werden, kostet aber wenig.
-2. **Echter Altbestand-Import steht aus** (bewusst, Datensicherheit). Der Mechanismus ist auf einer Wegwerfkopie belegt; auf `data/` ist es ein Handlungspunkt für die Nutzerin.
+1. **CR-01 geschlossen.** `Handler._static` (`app.py:168-191`) lehnt leere Pfade, führenden `/`, `:` und `.`/`..`-Segmente ab, bevor irgendein Dateisystemzugriff erfolgt. Das Ziel wird aus `STATIC / Path(*parts)` gebildet, `is_relative_to(STATIC.resolve())` bleibt als zweite Linie. Eine **Mutationsprüfung** in einer Wegwerfkopie (alte `app.py` von `18db779` mit den neuen Tests) ergab `10 failed, 5 passed`, HEAD ergibt `27 passed`. Die Tests bewachen den Fix also wirksam.
+2. **Altbestand importiert.** Lesend (`mode=ro`) auf `data/lotse.db`: `corrections` = 11, alle `origin='legacy'`, `letter` = 0, `usage` = 0, `user_version` = 1. `python import_memory.py --dry-run` → `{"read": 11, "inserted": 0, "skipped": 11, "dry_run": true}`. SHA-256 von `memory.db` unverändert (`bb29ddb8…8e44`). Die Sicherung `data/backup/lotse-20261219-133551.db` und `import-baseline.json` (legacy 0, user 0, overview 0) liegen vor.
 
-Alle 21 weiteren Review-Befunde (WR-01 bis WR-09, IN-01 bis IN-12) stehen auf `open`. Keiner davon widerlegt eine Roadmap-Wahrheit; sie sind unten als Warnungen eingeordnet.
+Keine Regression: Seit `18db779` haben sich unter `*.py`, `*.sql` und `web/` nur `app.py` und `tests/test_design.py` geändert (`git diff --stat`), und die ganze Suite ist frisch grün (**154 passed in 55.78s**).
+
+Offen bleiben nur die fünf Sichtprüfungen im Browser (Mensch). Daher `human_needed`, nicht `passed`.
 
 ## Beobachtbare Wahrheiten
 
 | # | Wahrheit | Status | Beleg |
 |---|----------|--------|-------|
-| 1 | SC1: App startet, alle Tests grün; Pilot ist aus main entfernt und auf eigenem Branch erhalten | ✓ VERIFIZIERT | `python -m pytest -q` frisch ausgeführt: **143 passed in 36.62s**. `import app` gelingt. `services.py`, `mcp_server.py`, `requirements-mcp.txt` fehlen im Arbeitsbaum; `git ls-tree pilot/residence` enthält alle drei; `pilot/residence` und `origin/pilot/residence` zeigen auf `e12b7d66`. Grep nach services/mcp/fastmcp-Importen in `*.py`: keine Treffer. Rest in README nur als Verweis auf den Branch. |
-| 2 | SC2: Deutsche Oberfläche mit drei Reitern; HTML/Skript im Brief erscheint als Text | ✓ VERIFIZIERT (visuelle Abnahme offen, siehe Mensch) | `base.html`: `lang="de"`, `nav` mit „Brief hochladen“, „Behördenübersicht“, „Lern-Dashboard“, `aria-current`. `select_autoescape(["html"])` in `app.py:47`; kein `|safe`/`Markup` in `web/` oder Python. `app.js` nutzt `textContent` für Meldungen; `innerHTML` nur für das serverseitig escapte Fragment. Tests grün: `test_three_tabs_in_german`, `test_result_fragment_escapes_letter_content`, `test_overview_escapes_letter_content`, `test_jinja_autoescape_contexts`. |
-| 3a | SC3 (Teil 1): Alle Daten in `data/lotse.db`; keine Ergebnis-JSON/JSONL der App; Speichern atomar | ✓ VERIFIZIERT | `migrations/001_init.sql` legt `letter`, `corrections`, `usage` an; `db.connect` setzt WAL, `foreign_keys`, `busy_timeout`; `user_version` 1 auf der echten Datei. In den App-Modulen (`app.py`, `core.py`, `db.py`, `llm.py`, `pipeline.py`, `correct.py`, `import_memory.py`, `memory.py`, `ics.py`) gibt es keinen JSON/JSONL-Schreibpfad (Grep); `analysis.py` und `harness.py` schreiben nur für das Evaluationswerkzeug (D-25). Die Altdateien in `data/results`, `data/ics`, `data/usage.jsonl` sind vom 08.12. und wurden nicht erneuert. Alle Schreibvorgänge laufen über `db.tx` in `core.py`. Tests grün: `test_no_result_files_written`, `test_file_paths_removed`, `test_failed_save_is_rolled_back`, `test_failed_letter_save_is_rolled_back`, `test_model_never_called_inside_transaction`, `test_failed_migration_rolls_back_including_user_version`. |
-| 3b | SC3 (Teil 2): Bestand aus `memory.db` ist importiert; zweiter Lauf ändert nichts | ⚠️ OFFEN (Mensch) | Mechanismus belegt: Auf einer Wegwerfkopie in `/tmp` lief `import_memory.py` dreimal: 1. Lauf `inserted 11`, 2. Lauf `inserted 0, skipped 11`, Trockenlauf `inserted 0`. Quelle byte-gleich (SHA-256 der Kopie = Original). Tests grün (`test_second_import_changes_nothing`, `test_import_is_atomic`, `test_import_does_not_modify_source`). **Aber** `data/lotse.db` enthält 0 Korrekturen; der Import auf `data/` wurde nicht ausgeführt. Der Plan-Check `"inserted": 0` auf `data/` schlägt deshalb absichtlich noch fehl. |
-| 4 | SC4: Drei getrennte Einwilligungen; Senden abgelehnt ⇒ nichts geht raus; Speichern abgelehnt ⇒ kein Brieftext; Lernen abgelehnt ⇒ keine Korrektur; nie Foto oder Klartext in der DB | ✓ VERIFIZIERT | `core.normalize_consent` wirft vor `pipeline.analyze` (Modell) einen `ConsentError`. `letter`-Schema erzwingt per CHECK: `consent_send=1`, `consent_learn=1` nur mit `consent_store=1`, ohne Speichern alle Inhaltsspalten NULL; Trigger `trg_corrections_need_consent`. `correct_letter` prüft `consent_learn` vor jedem Schreibzugriff. `app.py` wertet Einwilligung nur bei exakt `"1"`. Tests: `test_consent_matrix` (alle 8 Kombinationen), `test_correct_without_learn_consent_stores_nothing`, `test_no_unmasked_text_in_db_bytes` (True/False), `test_missing_consent_defaults_to_refused`. **Mutationsprüfung** in einer Wegwerfkopie (Lern-Prüfung in `correct_letter` entfernt) ⇒ `test_correct_without_learn_consent_stores_nothing` wird rot (`IntegrityError: learning consent missing`); der Regressionstest ist also wirksam. Einschränkung: `test_photo_bytes_never_stored` ist schwach (WR-08); der Code selbst legt nur `masked_text` ab und löscht die Temp-Datei im `finally`. |
-| 5 | SC5: Kernfunktion ohne Webserver aufrufbar, gleiches Ergebnis wie Web-App; `app.py` ohne SQL und Fachlogik | ✓ VERIFIZIERT | `app.py` importiert für Fachlogik nur `core` (plus `jinja2`/Standardbibliothek; im Offline-Zweig `conftest`, `sweep`, siehe WR-06). Kein SQL-Schlüsselwort. Tests grün: `test_app_has_no_sql_and_no_domain_imports`, `test_only_core_opens_write_transactions`, `test_letter_data_only_through_core`, `test_core_runs_without_server`, `test_core_matches_web`, `test_core_overview_without_server`, `test_core_dashboard_without_server`. CLI `pipeline.py`, `correct.py`, `import_memory.py` rufen `core.Lotse` auf. |
-| 6 | Plan 01-05 / D-22: Statische Dateien werden sicher ausgeliefert | ✗ FEHLGESCHLAGEN (CR-01) | Die vier Traversal-Fälle aus dem Plan liefern 404 (Tests grün), aber `/static///host/share/x.css` wird zu einem UNC-Pfad und `resolve()` greift vor der Containment-Prüfung darauf zu. Nachvollzogen mit `PureWindowsPath`, ohne Netzzugriff. Siehe Lücken. |
-| 7 | FUND-03: Nummerierte Migrationen über `PRAGMA user_version` | ✓ VERIFIZIERT | `db.migrate` führt `NNN_*.sql` je in eigener Transaktion mit Versionssprung aus; `test_fresh_db_has_schema_version_1`, `test_migrate_twice_is_noop`, `test_failed_migration_rolls_back_including_user_version` grün. |
+| 1 | SC1: App startet, alle Tests grün; Pilot ist aus main entfernt und auf eigenem Branch erhalten | ✓ VERIFIZIERT (Regression ok) | `python -m pytest -q` frisch: **154 passed**. `services.py`, `mcp_server.py`, `requirements-mcp.txt` fehlen im Arbeitsbaum; `git ls-tree pilot/residence` enthält alle drei; `pilot/residence` = `e12b7d6`. Grep nach services/fastmcp/mcp_server in `*.py`: Treffer nur in `.venv` und im Wächtertest `tests/test_pilot_removed.py`. |
+| 2 | SC2: Deutsche Oberfläche mit drei Reitern; HTML/Skript im Brief erscheint als Text | ✓ VERIFIZIERT (Regression ok; Sichtprüfung offen) | `base.html`: `lang="de"`, Reiter „Brief hochladen“, „Behördenübersicht“, „Lern-Dashboard“; `select_autoescape(["html"])` in `app.py:47`; kein `\|safe`/`Markup` in `web/` oder `*.py`. Escape-Tests in der grünen Suite. Vorlagen seit `18db779` unverändert. |
+| 3a | SC3 (Teil 1): Alle Daten in `data/lotse.db`; keine Ergebnis-JSON/JSONL der App; Speichern atomar | ✓ VERIFIZIERT (Regression ok) | `core.py`, `db.py`, `migrations/001_init.sql` seit `18db779` unverändert; `test_no_result_files_written`, `test_failed_save_is_rolled_back`, `test_model_never_called_inside_transaction` u. a. in der grünen Suite. |
+| 3b | SC3 (Teil 2): Bestand aus `memory.db` ist importiert; zweiter Lauf ändert nichts | ✓ VERIFIZIERT (vorher ⚠️ offen) | Lesend (`sqlite3` URI `mode=ro`): `corrections 11`, `by origin [('legacy', 11)]`, `letter 0`, `usage 0`, `user_version 1`. Trockenlauf frisch: `{"read": 11, "inserted": 0, "skipped": 11, "dry_run": true}`, Exit 0. `sha256sum data/memory.db` = `bb29ddb81524d3ee9c8feb9804e8efa0d23c8419fbd494152c6ff361a6798e44`. `import-baseline.json` = legacy 0 / user 0 / overview 0, also vor dem Import erstellt; live user 0 und overview 0 (Altbestand weder Nutzerkorrektur noch in der Übersicht, D-10). `core.dashboard()` zählt `origin = 'legacy'` (`core.py:189`), `learn.html:37` zeigt den Wert an. |
+| 4 | SC4: Drei getrennte Einwilligungen; Ablehnung wirkt; nie Foto oder Klartext in der DB | ✓ VERIFIZIERT (Regression ok) | Code unverändert seit der ersten Verifikation (dort mit Mutationsprüfung belegt); `test_consent_matrix`, `test_correct_without_learn_consent_stores_nothing`, `test_no_unmasked_text_in_db_bytes` in der grünen Suite. |
+| 5 | SC5: Kernfunktion ohne Webserver aufrufbar, gleiches Ergebnis wie Web-App; `app.py` ohne SQL und Fachlogik | ✓ VERIFIZIERT (Regression ok) | `app.py` importiert für Fachlogik nur `core`; kein SQL-Schlüsselwort (einziger Grep-Treffer `sys.path.insert` in Z. 282). Der neue Code in `_static` enthält keine Fachlogik. Architekturwächter-Tests grün. |
+| 6 | Plan 01-05 / D-22 / 01-10: Statische Dateien werden sicher ausgeliefert; UNC-, absolute, Laufwerks-, leere und `.`/`..`-Pfade enden mit 404 ohne Dateisystemaufruf; gültige Dateien weiter mit 200 | ✓ VERIFIZIERT (vorher ✗) | `app.py:174-180`: Abweisung vor dem `try`-Block bei `not parts`, `rel.startswith("/")`, `":" in rel`, Segment in `(".", "..")`; danach `STATIC / Path(*parts)`, `is_relative_to(STATIC.resolve())` als zweite Linie. `test_static_rejects_before_filesystem_access` (10 Fälle inkl. `///host/share/x.css`, `%5c%5chost…`, `//x.css`, `C:/Windows/win.ini`) prüft per Rekorder `calls == []`; Kontrolltest `test_static_recorder_sees_inside_calls` belegt, dass der Rekorder Aufrufe aus dem Server-Thread sieht. `test_static_traversal_is_blocked` unverändert (Diff seit `18db779` enthält keine entfernte Zeile in `tests/test_design.py`). **Mutation:** alte `app.py` → 10 failed; HEAD → 27 passed. Restbefund WR-10 (Gerätenamen erreichen `resolve()`, lokal, kein Ausbruch) ist als Warnung eingeordnet, siehe unten. |
+| 7 | FUND-03: Nummerierte Migrationen über `PRAGMA user_version` | ✓ VERIFIZIERT (Regression ok) | `db.py` unverändert; echte DB `user_version 1`; Migrationstests grün. |
 
-**Punktestand:** 5/7 Wahrheiten verifiziert (Wahrheit 3b offen als Mensch-Handlung, Wahrheit 6 fehlgeschlagen). `behavior_unverified: 0`: Die verhaltensabhängigen Wahrheiten (Einwilligungs-Ablehnung, Rollback bei Fehler, Modellaufruf nie in einer Transaktion) haben je einen bestehenden, ausgeführten Test.
+**Punktestand:** 8/8 Wahrheiten verifiziert (Zeilen 1, 2, 3a, 3b, 4, 5, 6, 7), 0 verhaltensunbelegt. Die verhaltensabhängigen Wahrheiten (Ablehnung vor Dateisystemzugriff, Einwilligungs-Ablehnung, Rollback) haben je einen ausgeführten Test. Für Wahrheit 6 ist zusätzlich per Mutation belegt, dass der Test bei fehlendem Fix rot wird.
+
+## Lückenprüfung im Detail
+
+### Lücke 1 (CR-01): geschlossen
+
+| `missing`-Punkt aus der ersten Verifikation | Umsetzung | Beleg |
+|---|---|---|
+| Vor `resolve()` Segmente prüfen, ablehnen bei führendem `/`, `:`, `.`/`..` | `app.py:174-180` | Code gelesen; Commits `fef7e53`, `cc1c223` vorhanden |
+| Tests für `/static///host/share/x.css`, `/static//x.css`, `/static/C:/Windows/win.ini` | `tests/test_design.py:91-108` | im 10er-Parametersatz enthalten, grün; mit alter `app.py` rot |
+
+### Lücke 2 (Altbestand): geschlossen
+
+| `missing`-Punkt | Beleg (frisch, nur lesend) |
+|---|---|
+| Trockenlauf meldet 11, Import, Trockenlauf meldet 0 | aktueller Trockenlauf `inserted 0, skipped 11, read 11`; `legacy`-Zeilen in `lotse.db` = 11; Baseline belegt Stand 0 vor dem Import |
 
 ## Erforderliche Artefakte
 
 | Artefakt | Erwartet | Status | Details |
 |----------|----------|--------|---------|
-| `core.py` | gemeinsamer Kern, einziger Schreibzugriff | ✓ VERIFIZIERT | 262 Zeilen, `start_letter`, `correct_letter`, `ics_for`, `overview`, `dashboard`, `import_legacy`, `record_usage`; von `app.py` und CLIs aufgerufen |
-| `db.py` | Verbindung, `tx`, Migrationen | ✓ VERIFIZIERT | WAL, FK, `busy_timeout`, `BEGIN IMMEDIATE`, Rollback bei jeder Ausnahme |
-| `migrations/001_init.sql` | Schema mit CHECK und Trigger | ✓ VERIFIZIERT | Alle Einwilligungsregeln im Schema |
-| `web/templates/*.html` (5) | Vorlagen mit Autoescape | ✓ VERIFIZIERT | `base`, `upload`, `_result`, `overview`, `learn`; von `app.py` gerendert |
-| `web/static/app.js`, `app.css`, `fonts/` | Oberfläche | ✓ VERIFIZIERT | Existenz und Verdrahtung; Optik nur durch Mensch prüfbar |
-| `import_memory.py` | dünnes CLI | ✓ VERIFIZIERT | ruft nur `core.Lotse.open(...).import_legacy` |
-| `viewer.py`, `README.md` | deutsche Baseline und Doku | ✓ VERIFIZIERT | `test_viewer_page_is_german`, `test_viewer_escapes_script_end_in_data` grün; README deutsch |
-| `data/lotse.db` | Datenbank mit Altbestand | ⚠️ TEILWEISE | Schema vorhanden, Altbestand noch nicht importiert |
+| `app.py` `Handler._static` | Segmentprüfung vor jedem Dateisystemzugriff, `Path(*parts)` | ✓ VERIFIZIERT | `Path(*parts)` in Z. 182; `STATIC / rel` kommt nicht mehr vor; Aufruf aus `do_GET` Z. 146 |
+| `tests/test_design.py` | `_record_fs_calls`, Kontrolltest, 10er-Parametertest | ✓ VERIFIZIERT | Z. 55-108; Rekorder blockiert Außenpfade, bevor die Originalmethode läuft (kein SMB auch im roten Lauf) |
+| `import_memory.py` → `core.import_legacy` | CLI für Trockenlauf/Import | ✓ VERIFIZIERT | unverändert; Trockenlauf frisch ausgeführt |
+| `data/lotse.db` | Datenbank mit Altbestand | ✓ VERIFIZIERT | 11 `legacy`-Zeilen, Schema v1 |
+| `data/backup/lotse-20261219-133551.db`, `import-baseline.json` | Sicherung und Ausgangswerte | ✓ VORHANDEN | 36864 Bytes bzw. Baseline mit legacy 0; git-ignoriert (`data/`) |
+| übrige Artefakte (`core.py`, `db.py`, Vorlagen, `viewer.py`, README) | wie erste Verifikation | ✓ VERIFIZIERT | seit `18db779` unverändert |
 
 ## Schlüsselverbindungen
 
 | Von | Nach | Via | Status |
 |-----|------|-----|--------|
-| `app.py` `_create_letter` | `core.Lotse.start_letter` | `normalize_consent` zuerst, dann Analyse, dann `db.tx` | ✓ VERDRAHTET |
-| `app.py` `_correct_letter` | `core.Lotse.correct_letter` | Route `/api/letters/<id>/korrektur` | ✓ VERDRAHTET |
-| `app.py` GET-Routen | `core.overview`/`dashboard`/`ics_for` | `/uebersicht`, `/lernen`, `/ics/<id>` | ✓ VERDRAHTET |
-| `llm.LLM.on_usage` | `core.Lotse.record_usage` | Rückruf in `Lotse.__init__` | ✓ VERDRAHTET |
-| `import_memory.py` | `core.import_legacy` | `core.Lotse.open(...)` | ✓ VERDRAHTET |
-| `app.py` `/static/` | `web/static` | `_static` | ✗ UNVOLLSTÄNDIG GESCHÜTZT (CR-01) |
+| `app.py` `/static/` | `web/static` | `do_GET` → `_static`: Segmentprüfung, `STATIC / Path(*parts)`, `resolve()`, `is_relative_to` | ✓ VERDRAHTET und geschützt (vorher ✗) |
+| `tests/test_design.py` | `app.py` | `_record_fs_calls` patcht `pathlib.Path.resolve/stat/is_file/read_bytes` um je eine `web.request` | ✓ VERDRAHTET (Kontrolltest grün) |
+| `import_memory.py` | `core.Lotse.import_legacy` | `core.Lotse.open(...)` | ✓ VERDRAHTET |
+| `core.dashboard()['legacy_corrections']` | `learn.html` | Jinja-Variable `dashboard.legacy_corrections` | ✓ VERDRAHTET |
+| `app.py` Routen → `core.*` | `start_letter`, `correct_letter`, `overview`, `dashboard`, `ics_for` | unverändert | ✓ VERDRAHTET (Regression ok) |
 
 ## Datenfluss (Stufe 4)
 
 | Artefakt | Datenvariable | Quelle | Echte Daten | Status |
 |----------|---------------|--------|-------------|--------|
-| `overview.html` | `letters` | `Lotse.overview()` SELECT auf `letter` mit `consent_store = 1` | ja | ✓ FLIESST |
-| `learn.html` | `dashboard` | `Lotse.dashboard()` COUNT/SELECT auf `letter`, `corrections` | ja | ✓ FLIESST |
-| `_result.html` | Ergebnis | `start_letter`-Rückgabe aus `pipeline.analyze` | ja | ✓ FLIESST |
+| `learn.html` | `dashboard.legacy_corrections` | `SELECT COUNT(*) FROM corrections WHERE origin = 'legacy'` | ja, 11 in der echten DB | ✓ FLIESST |
+| `overview.html` | `letters` | `Lotse.overview()` auf `letter` mit `consent_store = 1` | ja (derzeit 0 Briefe) | ✓ FLIESST |
+| `_result.html` | Ergebnis | `start_letter` aus `pipeline.analyze` | ja | ✓ FLIESST |
 
 ## Verhaltens-Stichproben
 
 | Verhalten | Befehl | Ergebnis | Status |
 |-----------|--------|----------|--------|
-| Gesamte Testsuite | `python -m pytest -q` | 143 passed in 36.62s | ✓ PASS |
-| App importierbar | `python -c "import app"` | `import ok` | ✓ PASS |
-| Import idempotent (Wegwerfkopie) | `import_memory.py` 3x auf Kopie | 11 / 0 / 0 (Trockenlauf) | ✓ PASS |
-| Wächter-Mutation | Lern-Prüfung in Kopie entfernt, `pytest tests/test_consent.py -x` | 1 failed (rot wie erwartet) | ✓ PASS |
-| UNC-Pfadbildung | `PureWindowsPath(...) / '//evil/share/x.css'` | `\\evil\share\x.css` | ✗ bestätigt CR-01 |
+| Gesamte Testsuite (einmal) | `python -m pytest -q` | 154 passed in 55.78s | ✓ PASS |
+| Mutation CR-01 | Temp-Kopie per `git archive HEAD`, `app.py` von `18db779`, `pytest tests/test_design.py -k "before_filesystem_access or recorder_sees_inside_calls or traversal_is_blocked"` | 10 failed, 5 passed (alle 10 Ablehnungsfälle rot) | ✓ PASS (Test wirksam) |
+| Gegenprobe HEAD in Temp-Kopie | `pytest tests/test_design.py` | 27 passed | ✓ PASS |
+| Import idempotent auf echten Daten | `python import_memory.py --dry-run` | `{"read": 11, "inserted": 0, "skipped": 11, "dry_run": true}` | ✓ PASS |
+| DB-Inhalt lesend | `sqlite3` URI `mode=ro` | corrections 11 (legacy 11), letter 0, usage 0, user_version 1 | ✓ PASS |
+| Quelle byte-gleich | `sha256sum data/memory.db` | `bb29ddb8…8e44` | ✓ PASS |
+| WR-10 lexikalisch | `ntpath.abspath(join(STATIC, 'NUL'))` | `\\.\NUL`; `NUL.css`, `COM1.css` bleiben in STATIC | ⚠️ bestätigt Warnung, kein Ausbruch |
 
 Schritt 7c (Probes): `scripts/*/tests/probe-*.sh` gibt es nicht; nicht anwendbar.
 
 ## Anforderungsabdeckung
 
-Alle zehn Phasen-IDs stehen in den Plan-Frontmatter-Feldern und in REQUIREMENTS.md; es gibt keine verwaisten Anforderungen für Phase 1.
+Alle zehn Phasen-IDs stehen in Plan-Frontmattern (01-10: FUND-05, FUND-06; 01-11: FUND-03, FUND-02) und in REQUIREMENTS.md; keine verwaisten Anforderungen.
 
-| Anforderung | Quellplan | Status | Beleg |
+| Anforderung | Quellpläne | Status | Beleg |
 |-------------|-----------|--------|-------|
-| FUND-01 | 01-01 | ✓ ERFÜLLT | Pilot entfernt, Branch erhalten, Tests grün |
-| FUND-02 | 01-02, 01-03, 01-04, 01-07 | ✓ ERFÜLLT | Eine SQLite-Datei, keine App-JSON/JSONL (Ausnahme D-25 dokumentiert) |
-| FUND-03 | 01-02, 01-04 | ✓ ERFÜLLT (Import auf `data/` offen) | Migrationen und Import-Skript belegt; echter Lauf ausstehend (Mensch) |
-| FUND-04 | 01-02, 01-03, 01-04, 01-08 | ✓ ERFÜLLT | Rollback-Tests, `db.tx` nur im Kern |
-| FUND-05 | 01-02, 01-05, 01-06, 01-07, 01-08 | ✓ ERFÜLLT | Vorlagen außerhalb von `app.py`, Autoescape |
-| FUND-06 | 01-05, 01-07, 01-09 | ✓ ERFÜLLT (visuelle Abnahme offen) | Drei deutsche Reiter |
+| FUND-01 | 01-01 | ✓ ERFÜLLT | Pilot entfernt, Branch `pilot/residence` erhalten, Suite grün |
+| FUND-02 | 01-02, 01-03, 01-04, 01-07, 01-11 | ✓ ERFÜLLT | Eine SQLite-Datei; Korrektur-Gedächtnis jetzt vollständig in `data/lotse.db` (11 legacy) |
+| FUND-03 | 01-02, 01-04, 01-11 | ✓ ERFÜLLT | Migrationen über `user_version`; einmaliger Import auf echten Daten erfolgt, zweiter Lauf `inserted 0` |
+| FUND-04 | 01-02, 01-03, 01-04, 01-08 | ✓ ERFÜLLT | Rollback-Tests grün, `db.tx` nur im Kern |
+| FUND-05 | 01-02, 01-05, 01-06, 01-07, 01-08, 01-10 | ✓ ERFÜLLT | Vorlagen außerhalb `app.py`, Autoescape; statische Auslieferung sicher |
+| FUND-06 | 01-05, 01-07, 01-09, 01-10 | ✓ ERFÜLLT (Sichtprüfung offen) | Drei deutsche Reiter; Oberfläche wird weiter ausgeliefert (`test_css_served`, `test_font_served_with_type` grün) |
 | FUND-07 | 01-02, 01-07, 01-08 | ✓ ERFÜLLT | Architekturwächter grün, Kern ohne Server |
-| DATA-01 | 01-03, 01-06 | ✓ ERFÜLLT | Regressionstest wirksam (Mutationsprüfung) |
+| DATA-01 | 01-03, 01-06 | ✓ ERFÜLLT | Regressionstest wirksam (Mutation in erster Verifikation) |
 | DATA-02 | 01-03, 01-06 | ✓ ERFÜLLT | Matrix 8/8, Schema-CHECKs |
-| DATA-03 | 01-03, 01-06 | ✓ ERFÜLLT | Nur `masked_text`; Byte-Test; Altbestand der echten `memory.db` enthält nach `privacy.mask` keine Abweichung (WR-03 ist hier nur latent) |
+| DATA-03 | 01-03, 01-06 | ✓ ERFÜLLT | Nur `masked_text`; Byte-Test |
+
+**Buchhaltung (kein Codebefund):** In REQUIREMENTS.md sind alle zehn IDs noch `[ ]`, und die Traceability-Tabelle (Z. 112-121) steht auf „Gaps Found“. Das ist der Stand nach dem Zurücksetzen in `18db779`; die Lückenschluss-Executors haben nicht nachgetragen. Der Orchestrator sollte die zehn IDs nach Abschluss der Mensch-Prüfungen abhaken.
 
 ## Gefundene Anti-Muster
 
-| Datei | Muster | Schwere | Auswirkung |
-|-------|--------|---------|------------|
-| `app.py:169` | UNC-Pfad vor Containment-Prüfung (CR-01) | 🛑 Blocker | Zugriff auf Fremdrechner, auslösbar durch fremde Seite |
-| Debt-Marker `TBD`/`FIXME`/`XXX` | keine in den geänderten Dateien | ✓ | n/a |
+| Datei | Zeile | Muster | Schwere | Auswirkung |
+|-------|-------|--------|---------|------------|
+| `app.py`, `tests/test_design.py` | – | Debt-Marker `TBD`/`FIXME`/`XXX` | ✓ keine | – |
+| `app.py` | 174-182 | WR-10: Gerätenamen (`NUL`, `COM1` ohne Endung) und Punkt/Leerzeichen am Segmentende erreichen `resolve()` | ⚠️ Warnung | Lokales Gerät wird geöffnet (`\\.\NUL`), Antwort 404; kein Ausbruch aus `web/static`, kein Netz. Im Plan als T-01-44 akzeptiert. Docstring „rejected before any file system access“ gilt nur für die geprüften Muster. |
+| `tests/test_design.py` | 55-77 | IN-13/IN-14: Rekorder nur lexikalisch und nur vier `Path`-Methoden; `is_relative_to` nicht isoliert getestet | ℹ️ Info | Testqualität |
 
-Warnungen aus `01-REVIEW.md`, von mir nicht erneut einzeln nachgeprüft, aber nicht im Widerspruch zu meinen Funden; keine widerlegt eine Roadmap-Wahrheit:
+Weiter offen und unverändert gegenüber der ersten Verifikation: WR-01 bis WR-09, IN-01 bis IN-12 (Disposition `open`). WR-01/WR-02 (Fristen, `.ics` nach Korrektur) sind für Phase 2 fachlich relevant, WR-04/WR-05/WR-07 können die Demo unter Windows stören. Keiner dieser Befunde widerlegt eine Roadmap-Wahrheit.
 
-- **WR-01** (ungültiges Datum wird als „keine Frist“ gespeichert) und **WR-02** (Korrektur wirkt nicht auf `.ics` und Übersicht) sind **fachlich relevant** für Phase 2, wo Fristen und Kalender zentral werden. Vor Phase 2 beheben oder bewusst verschieben.
-- **WR-03** (Import maskiert `right`/`wrong` nicht): für den vorhandenen Bestand ohne Auswirkung (0 Abweichungen nach `privacy.mask`), aber als Härtung sinnvoll.
-- **WR-04, WR-05, WR-07**: Bedienbarkeit unter Windows (Verbindungsabbruch bei früher Ablehnung, einfädiger Server ohne Timeout, Browser vor Bind). **Sie können die Demo am 05.01.2027 stören**, auch ohne Sicherheitsfolge.
-- **WR-06, WR-08, WR-09**: Testqualität und Offline-Modus hängen an `tests/conftest.py` und pytest.
-- IN-01 bis IN-12: Hinweise, kein Handlungsdruck.
+### Hinweise (neuer Umfang, ohne roten Test)
+
+| # | Befund | Kategorie | Warum nur Hinweis |
+|---|--------|-----------|-------------------|
+| 1 | WR-10 Gerätenamen/Namensnormalisierung | security | lokal, kein Ausbruch, im Plan akzeptiert; kein Test rot |
+| 2 | IN-13/IN-14 Testabdeckung des Rekorders | other | Testqualität, keine Funktionslücke |
+| 3 | Roadmap `Mode: mvp`, Ziel keine User Story | other | Etikett passt nicht zu Ziel und Plänen; Verifikation im Standardverfahren |
 
 ## Mensch-Verifikation erforderlich
 
-Die fünf Punkte stehen im Frontmatter unter `human_verification` (Import auf `data/`, Gestaltung, Einwilligungsdialog mit Kamera, Reiter durchklicken, `sweep.py`/`viewer.py`/README). Sie sind aus den `<human-check>`-Blöcken der Pläne 01-05, 01-06, 01-07 und 01-09 sowie dem aufgeschobenen Import aus Plan 01-04 zusammengestellt.
+### 1. Altbestand im Lern-Dashboard
+**Test:** `python app.py` starten, Reiter „Lern-Dashboard“ öffnen, danach „Behördenübersicht“.
+**Erwartet:** „Altbestand (importiert): 11“; in der Behördenübersicht keine Zeile durch den Import.
+**Warum Mensch:** Sichtprüfung im Browser. Die Daten selbst sind lesend belegt.
+
+### 2. Gestaltung gegen die Präsentation (Plan 01-05)
+**Test:** `python app.py --offline`, http://127.0.0.1:8000.
+**Erwartet:** Public Sans, Farben wie im Folienentwurf, Tab-Fokus immer sichtbar, bei Handybreite einspaltig, nichts abgeschnitten.
+**Warum Mensch:** visueller Eindruck.
+
+### 3. Einwilligungsdialog und Kamera (Plan 01-06)
+**Test:** Ohne Häkchen „Brief prüfen“; Lernen ohne Speichern; Beispielbrief mit drei Häkchen, Frist korrigieren; auf dem Handy „Foto aufnehmen“.
+**Erwartet:** Meldung zum Senden; Lernen gesperrt bis Speichern; „Gespeichert“; Kamera öffnet sich.
+**Warum Mensch:** Browser- und Geräteverhalten.
+
+### 4. Drei Reiter durchklicken (Plan 01-07)
+**Test:** Einen Brief mit allen Einwilligungen und einen nur mit Senden prüfen, dann alle Reiter öffnen.
+**Erwartet:** Behördenübersicht zeigt nur den gespeicherten Brief; Lern-Dashboard zeigt Zahlen, Altbestand und Baseline v0.
+**Warum Mensch:** Ende-zu-Ende-Bedienung.
+
+### 5. `sweep.py`, `viewer.py`, README (Plan 01-09)
+**Test:** README lesen, Schnellstart ausführen, `python sweep.py` und `python viewer.py`.
+**Erwartet:** Deutsche Baseline-Seite im Lern-Dashboard; README verständlich.
+**Warum Mensch:** Modellaufruf mit Kosten; Verständlichkeit ist Urteilssache.
 
 ## Lückenzusammenfassung
 
-**Lücke 1, Blocker (CR-01):** `_static` in `app.py` muss absolute, UNC- und Laufwerkspfade ablehnen, bevor `resolve()` aufgerufen wird, und `tests/test_design.py` braucht drei zusätzliche Fälle. Kleine Änderung, Fix-Entwurf liegt im Review. Danach gilt Wahrheit 6 als erfüllt.
+Keine Lücken mehr. Beide Lücken der ersten Verifikation sind geschlossen und unabhängig belegt: CR-01 durch Codelektüre, grüne Tests und eine Mutationsprüfung, den Altbestand durch Lesezugriff auf die echte Datenbank und einen frischen Trockenlauf. Keine Regression bei den bisher bestandenen Wahrheiten.
 
-**Lücke 2, Handlung der Nutzerin:** Den echten Altbestand-Import auf `data/lotse.db` ausführen (Trockenlauf, Import, zweiter Trockenlauf). Das ist kein Codefehler, aber Erfolgskriterium 3 verlangt den importierten Bestand.
-
-Empfehlung: Lücke 1 per `/gsd-plan-phase --gaps` oder als kleiner Schnellauf schließen und dabei WR-01 und WR-02 mitnehmen, dann die Mensch-Prüfpunkte abarbeiten. Die Disposition der 22 Review-Befunde steht noch komplett auf `open` und sollte vor Phasenende entschieden werden.
+Vor dem Phasenabschluss empfohlen: die fünf Sichtprüfungen abarbeiten, über WR-10 (und die übrigen offenen Review-Befunde) in `01-REVIEW-DISPOSITION.md` entscheiden, die zehn Anforderungen in REQUIREMENTS.md abhaken und den Modus `mvp` in der Roadmap klären.
 
 ---
 
-_Verifiziert: 2026-12-19_
+_Verifiziert: 2026-12-19T23:30:00Z_
 _Verifizierer: Claude (gsd-verifier)_
