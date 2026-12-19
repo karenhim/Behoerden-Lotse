@@ -166,10 +166,17 @@ class Handler(BaseHTTPRequestHandler):
                    {"Content-Disposition": f'attachment; filename="frist-{letter_id}.ics"'})
 
     def _static(self, rel):
-        """Serve a file from web/static: only inside STATIC and only for known suffixes."""
+        """Serve a file from web/static: only inside STATIC and only for known suffixes.
+
+        Absolute, UNC and drive paths as well as `.`/`..` segments are rejected before any
+        file system access (CR-01); the is_relative_to check stays as a second line.
+        """
         rel = rel.replace("\\", "/")  # a backslash is a separator on Windows
         parts = [p for p in rel.split("/") if p]
-        if rel.startswith("/"):  # UNC (//host/share) or drive root (/x.css): CR-01
+        # Empty path, UNC (//host/share), drive root (/x.css), drive or stream (C:, x:y),
+        # or a dot segment: refuse without touching the file system or the network (CR-01).
+        if (not parts or rel.startswith("/") or ":" in rel
+                or any(p in (".", "..") for p in parts)):
             return self._json({"error": "Nicht gefunden"}, 404)
         try:
             target = (STATIC / Path(*parts)).resolve()

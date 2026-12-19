@@ -92,6 +92,13 @@ def test_static_recorder_sees_inside_calls(web, monkeypatch):
     "/static///host/share/x.css",
     "/static/%5c%5chost%5cshare%5cx.css",
     "/static//x.css",
+    "/static/C:/Windows/win.ini",
+    "/static/./app.css",
+    "/static/",
+    "/static/../app.py",
+    "/static/%2e%2e/app.py",
+    "/static/fonts/../../app.py",
+    "/static/..%5capp.py",
 ], ids=lambda p: p)
 def test_static_rejects_before_filesystem_access(web, monkeypatch, path):
     with monkeypatch.context() as m:
