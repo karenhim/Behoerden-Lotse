@@ -607,31 +607,38 @@ def test_app_has_no_sql_and_no_domain_imports():
 | A12 | Gestaltung: getrennte Seiten mit Navigation statt Tab-Widget; Fragment-Rendering vom Server | Muster 5 | Rein gestalterisch, UI-Phase (UI-SPEC) kann abweichen |
 | A13 | Eine geteilte Verbindung für `Lotse` und `Memory` genügt (Einzel-Thread-Server) | Muster 4 | Bei `ThreadingHTTPServer` (später) Verbindung je Anfrage |
 
-## Open Questions
+## Open Questions (RESOLVED)
 
 1. **Lernen ohne Speichern (A1)**
    - Bekannt: Das Gedächtnis speichert `masked_text` und braucht ihn für die TF-IDF-Suche; D-04 verbietet Brieftext ohne (b).
    - Unklar: Soll (c) ohne (b) in der Oberfläche überhaupt wählbar sein?
    - Empfehlung: (c) nur aktivierbar, wenn (b) gewählt; im Kern erzwungen und per CHECK abgesichert. Teamfrage vor der Planung kurz bestätigen.
 
+   - **RESOLVED:** D-23 ((c) nur wählbar mit (b), im Kern und per Schema erzwungen).
 2. **Zeile bei „nur anzeigen“ (A2)**
    - Empfehlung: Zeile mit Einwilligungsspalten ohne Inhalte (Schema erzwingt NULLs). In der Übersicht erscheinen nur Briefe mit `consent_store = 1`.
 
+   - **RESOLVED:** D-26 (Zeile ohne Inhalte, Übersicht nur `consent_store = 1`).
 3. **Kostenprotokoll und Ergebnisdateien (A3, A4)**
    - Empfehlung: `usage.jsonl` bleibt; `data/results` und `data/ics` werden nicht importiert und vor der Demo weggeräumt.
 
+   - **RESOLVED:** A3 durch D-24 (Kostenprotokoll als Tabelle `usage` in `lotse.db`, `usage.jsonl` entfällt; Fehlerfall D-28); A4 durch D-27 (nicht importieren).
 4. **`analysis.py --pilot` (liest `RESULTS_DIR`)**
    - Bekannt: Die Korrekturquote über echte Läufe stützt sich auf `corrected` in den Ergebnisdateien; D-04 speichert ohne (c) keine Korrektur mehr.
    - Empfehlung: `pilot_stats()` auf `letter`/`corrections` umstellen (Anzahl Briefe, Anteil mit eingewilligter Korrektur, mittlere Kosten/Sekunden aus `letter`); Kennzahl ausdrücklich nur für eingewilligte Briefe ausweisen. Der Bezug auf `RESULTS_DIR` entfällt, sonst bricht der Import `from pipeline import RESULTS_DIR` in `analysis.py` und `correct.py`.
 
+   - **RESOLVED:** Empfehlung übernommen in den Plänen (`pilot_stats()` auf `letter`/`corrections`), siehe D-24.
 5. **„Baseline v0“ ist englisch (D-08)**
    - Bekannt: `viewer.py` erzeugt eine englische Seite (Titel „Behörden-Lotse - evaluation“, „Field accuracy“, …).
    - Empfehlung: Beschriftungen in `viewer.py` ins Deutsche übersetzen (rein textlich, ca. 40 Strings); Schlüssel/Struktur unverändert lassen.
 
+   - **RESOLVED:** D-08/D-11, umgesetzt in Plan 01-09 (`viewer.py` deutsch).
 6. **STATE.md-Blocker „drei Einwilligungen oder eine“**
    - STATE.md führt das noch als offen; D-01 legt drei getrennte fest. Der Planer sollte den Blocker beim nächsten State-Update als erledigt vermerken.
 
+   - **RESOLVED:** D-01 (drei getrennte Einwilligungen); Blocker wird in STATE.md als erledigt vermerkt.
 7. **Branch `pilot/residence` pushen?** Teamentscheidung, nur auf Wunsch des Nutzers.
+   - **RESOLVED:** D-13 (Branch `pilot/residence`, Commit `e12b7d6`, ist am 18.12.2026 angelegt und nach GitHub gepusht).
 
 ## Environment Availability
 

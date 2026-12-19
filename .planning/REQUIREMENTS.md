@@ -10,9 +10,9 @@ Grundlage: PROJECT.md, `.planning/research/` (STACK, FEATURES, ARCHITECTURE, PIT
 ### Fundament (FUND)
 
 - [ ] **FUND-01**: Der Pilot Wohnsitz-Anmeldung ist entfernt (vorher auf einem eigenen Branch gesichert); die App startet und alle Tests laufen ohne ihn.
-- [ ] **FUND-02**: Alle Daten (Briefe, Karten, Vorgänge, Meilensteine, Quellen, Lernereignisse, Korrektur-Gedächtnis) liegen in einer SQLite-Datei; Ergebnis-JSON und JSONL-Schreibpfade entfallen.
+- [ ] **FUND-02**: Alle Daten (Briefe, Karten, Vorgänge, Meilensteine, Quellen, Lernereignisse, Korrektur-Gedächtnis) liegen in einer SQLite-Datei; Ergebnis-JSON und JSONL-Schreibpfade der App entfallen (dokumentierte Ausnahme: das Evaluationswerkzeug `sweep.py`/`reflection.py` mit `traces/` und `runs/runs.jsonl`, D-25).
 - [ ] **FUND-03**: Das Schema wird über nummerierte Migrationen (`PRAGMA user_version`) angelegt; ein einmaliges Import-Skript übernimmt den vorhandenen Bestand aus `memory.db`.
-- [ ] **FUND-04**: Ein Speichervorgang schreibt in genau einer Transaktion; es gibt keinen Zustand, in dem nur ein Teil gespeichert ist.
+- [ ] **FUND-04**: Ein Speichervorgang schreibt in genau einer Transaktion; es gibt keinen Zustand, in dem nur ein Teil gespeichert ist (dokumentierte Ausnahme: die Kostenzeile in `usage` bleibt nach einem gescheiterten Speichern stehen, weil die Kosten angefallen sind, D-28).
 - [ ] **FUND-05**: Die HTML-Seiten liegen als Vorlagen außerhalb von `app.py` und escapen jeden Brief- und Quelleninhalt automatisch.
 - [ ] **FUND-06**: Die Studierende sieht eine deutsche Oberfläche mit drei Reitern: Brief hochladen, Behördenübersicht, Lern-Dashboard.
 - [ ] **FUND-07**: Web-App und spätere Zugänge (CLI, MCP) rufen dieselben Funktionen eines gemeinsamen Kerns auf; die Web-Schicht enthält keine Fachlogik.
