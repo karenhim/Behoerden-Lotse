@@ -12,6 +12,7 @@ und sofort gelöscht; das Original wird nie behalten. Der Server bindet nur an 1
 import argparse
 import json
 import os
+import re
 import tempfile
 import webbrowser
 from http.server import BaseHTTPRequestHandler, HTTPServer
@@ -29,6 +30,7 @@ STATIC_TYPES = {".css": "text/css; charset=utf-8", ".js": "text/javascript; char
                 ".woff2": "font/woff2", ".txt": "text/plain; charset=utf-8"}
 ALLOWED = {".txt", ".pdf", ".jpg", ".jpeg", ".png", ".webp"}
 MAX_UPLOAD_BYTES = 15 * 1024 * 1024
+LETTER_ID = re.compile(r"^[0-9a-f]{10}$")
 SECURITY_HEADERS = {
     "Content-Security-Policy": "default-src 'self'",
     "X-Content-Type-Options": "nosniff",
@@ -66,15 +68,52 @@ class Handler(BaseHTTPRequestHandler):
     def _html(self, html, status=200):
         self._send(status, html, "text/html; charset=utf-8")
 
+    def _guard(self, is_post):
+        """Refuse foreign pages and hosts before anything else happens (D-22).
+
+        Host check against DNS rebinding, Origin check against foreign pages, and for POST the
+        own header X-Lotse (a foreign page would need a CORS preflight, which is never answered).
+        Returns True when the request may continue; otherwise 403 was already sent.
+        """
+        port = self.server.server_address[1]
+        names = ("127.0.0.1", "localhost")
+        hosts = {name + suffix for name in names for suffix in ("", f":{port}")}
+        if self.headers.get("Host", "").lower() not in hosts:
+            self._json({"error": "Zugriff nur über 127.0.0.1 oder localhost."}, 403)
+            return False
+        origin = self.headers.get("Origin")
+        if origin is not None and origin.lower() not in {f"http://{n}:{port}" for n in names}:
+            self._json({"error": "Zugriff nur über 127.0.0.1 oder localhost."}, 403)
+            return False
+        if is_post and self.headers.get("X-Lotse") != "1":
+            self._json({"error": "Anfrage ohne Lotse-Kennung abgelehnt."}, 403)
+            return False
+        return True
+
     def _body(self):
-        """The request body, or None after answering 413 (too large; body not read)."""
-        length = int(self.headers.get("Content-Length") or 0)
+        """The request body, or None after answering 411/400/413 (body not read in those cases)."""
+        raw = self.headers.get("Content-Length")
+        if raw is None:
+            self._json({"error": "Content-Length fehlt."}, 411)
+            return None
+        try:
+            length = int(raw)
+        except ValueError:
+            length = -1
+        if length < 0:
+            self._json({"error": "Content-Length ist keine gültige Zahl."}, 400)
+            return None
         if length > MAX_UPLOAD_BYTES:
             self._json({"error": "Datei zu groß (höchstens 15 MB)."}, 413)
+            return None
+        if length == 0:
+            self._json({"error": "Leere Datei: bitte einen Brief auswählen."}, 400)
             return None
         return self.rfile.read(length)
 
     def do_GET(self):
+        if not self._guard(is_post=False):
+            return
         path = unquote(urlsplit(self.path).path)
         if path == "/":
             return self._html(render("upload.html"))
@@ -97,6 +136,8 @@ class Handler(BaseHTTPRequestHandler):
         self._send(200, data, ctype, {"Cache-Control": "no-cache"})
 
     def do_POST(self):
+        if not self._guard(is_post=True):
+            return
         try:
             if urlsplit(self.path).path == "/api/letters":
                 return self._create_letter()
@@ -107,13 +148,15 @@ class Handler(BaseHTTPRequestHandler):
             self._json({"error": f"{type(exc).__name__}: {exc}"}, 500)
 
     def _create_letter(self):
+        """Fixed order, each step answers at once without reading the body (D-22, DATA-03):
+        consent (400), file type (400), body length (411/400/413), then temp file and model.
+        """
         query = parse_qs(urlsplit(self.path).query)
 
         def flag(name):  # consent only counts for exactly "1"
             return query.get(name, [""])[0] == "1"
 
         lang = "en" if query.get("lang", [""])[0] == "en" else "de"
-        # Check consent before reading the body or creating any temp file.
         consent = core.normalize_consent(send=flag("send"), store=flag("store"),
                                          learn=flag("learn"))
 
