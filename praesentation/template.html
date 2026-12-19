@@ -256,9 +256,19 @@ function why() {
     <table class="stack"><thead><tr><th>Behauptung</th><th>Status</th><th>Wie wir es belegen</th></tr></thead><tbody>
       <tr><td>BAföG-Briefe sind für uns häufig und schwer</td><td><span class="tag open">offen</span></td><td>Kurzumfrage im Kurs: Wer bekam Briefe vom BAföG-Amt, welche waren unklar?</td></tr>
       <tr><td>Der Agent liest BAföG-Briefe gut</td><td><span class="tag no">fehlt</span></td><td>8 bis 12 erfundene BAföG-Briefe ins Gold-Set, Testteil einfrieren, Baseline neu messen</td></tr>
-      <tr><td>Zuständigkeit in Berlin ist überschaubar</td><td><span class="tag open">offen</span></td><td>Zuständige Ämter mit amtlicher Quelle auflisten (URL und Abrufdatum)</td></tr>
+      <tr><td>Zuständigkeit in Berlin ist überschaubar</td><td><span class="tag ok">belegt</span></td><td>Laut stw.berlin (BAföG-FAQ Nr. 17) ist das Amt für Ausbildungsförderung des studierendenWERKs BERLIN für die Kooperationshochschulen zuständig. Abgerufen am 20.12.2026.</td></tr>
+      <tr><td>Amtliche Quellen für die Meilensteine sind abrufbar</td><td><span class="tag ok">belegt</span></td><td>stw.berlin, bafög.de und gesetze-im-internet.de liefern Text im HTML, und robots.txt erlaubt die Inhaltsseiten. Siehe unten.</td></tr>
       <tr><td>Enger Umfang schafft die Demo bis 02.01.</td><td><span class="tag ok">plausibel</span></td><td>Phase 1 ist umgesetzt (159 Tests grün). Phase 2 ist noch nicht geplant.</td></tr>
-    </tbody></table></section>`;
+    </tbody></table></section>
+  <section class="sec">${secH('Sind die Quellen für die Meilensteine abrufbar?', 'geprüft am 20.12.2026: HTTP-Status, robots.txt, Text im HTML')}
+    <table class="stack"><thead><tr><th>Quelle</th><th>Abrufbar</th><th>Wofür</th></tr></thead><tbody>
+      <tr><td>stw.berlin (Amt für Ausbildungsförderung Berlin)</td><td><span class="tag ok">ja</span></td><td>Berliner Fristen und Abläufe: Antrag 6 bis 8 Wochen vor Semesterbeginn, Leistungsnachweis bis 31.07. bzw. 31.01. im 4. Semester, Folgeantrag. 25 FAQ-Seiten in der Sitemap.</td></tr>
+      <tr><td>bafög.de (Bundesministerium)</td><td><span class="tag ok">ja</span></td><td>Allgemeine Regeln, zum Beispiel „bewilligt zunächst für ein Jahr“. Gesperrt ist laut robots.txt nur der Bereich /services/.</td></tr>
+      <tr><td>gesetze-im-internet.de (BAföG-Gesetz)</td><td><span class="tag ok">ja</span></td><td>Rechtsgrundlage, etwa § 46 Antrag und § 50 Bescheid. Als amtliches Werk gemeinfrei, robots.txt erlaubt alles.</td></tr>
+      <tr><td>bafoeg-digital.de</td><td><span class="tag no">nein</span></td><td>JavaScript-App und Antragsportal, kein Text im HTML. Wir verlinken darauf, lesen aber nichts aus.</td></tr>
+      <tr><td>service.berlin.de</td><td><span class="tag no">nein</span></td><td>Bot-Schutz mit Prüfseite. Den umgehen wir nicht.</td></tr>
+    </tbody></table>
+    <p class="note">Offen: die Nutzungsbedingungen und das Impressum von stw.berlin vor einem regelmäßigen Abruf lesen, und selten abrufen (wöchentlich). Ist das nicht erlaubt, pflegen wir die Vorlage von Hand mit gespeicherten Kopien und Abrufdatum. Eine zweite Person liest gegen.</p></section>`;
 }
 
 /* ---------- 2 ---------- */
@@ -394,7 +404,7 @@ function critique() {
 /* ---------- 8 ---------- */
 function decision() {
   const opts = [
-    { h: 'A · Nur Claude API (Web-App)', pick: false, pro: ['Einwilligung und Lernsignal erzwungen', 'Für alle nutzbar, nur ein Browser', 'Kosten ≈ 0,04 ct je Brief'], con: ['Keine Claude-Integration zum Zeigen'], cost: '≈ 0,1 € im Monat bei Demo-Last' },
+    { h: 'A · Nur Claude API (Web-App)', pick: false, pro: ['Einwilligung und Lernsignal erzwungen', 'Für alle nutzbar, nur ein Browser', 'Kosten ≈ 0,04 ct je Brief'], con: ['Wir sind für Daten verantwortlich, die über unser Konto an Anthropic gehen (Datenschutzhinweis, Auftragsverarbeitung)', 'Ein gemeinsamer API-Schlüssel: geht er verloren oder ist das Budget leer, steht alles', 'Braucht Netz, wenn kein Offline-Modus eingeschaltet ist', 'Oberfläche bauen und pflegen wir selbst'], cost: '≈ 0,1 € im Monat bei Demo-Last' },
     { h: 'B · Nur MCP + Skill', pick: false, pro: ['0 € API', 'Schnell vorführbar'], con: ['Zielgruppe ausgeschlossen', 'Einwilligung umgehbar', 'Lern-Dashboard bräuchte trotzdem die Web-App'], cost: '0 € API, dafür Claude-Tarif je Person' },
     { h: 'C · Web-App + MCP nur lesend', pick: true, pro: ['Hauptweg bleibt sicher und messbar', 'MCP zeigt den gemeinsamen Kern', 'Spike existiert, 5 Tests grün'], con: ['Etwas mehr Pflege', 'Schutzregel aus Phase 1 muss bewusst geändert werden'], cost: '≈ 0,1 € im Monat + 0 € für MCP' },
   ];
@@ -407,6 +417,7 @@ function decision() {
     <table class="stack"><thead><tr><th>Schritt</th><th>Wer</th><th>Bis</th><th>Fertig, wenn</th></tr></thead><tbody>
       <tr><td>8 bis 12 erfundene BAföG-Briefe ins Gold-Set, Testteil einfrieren</td><td>offen</td><td>23.12.</td><td>sweep.py meldet die BAföG-Trefferquote</td></tr>
       <tr><td>Kurzumfrage: Wer hatte welche Briefe vom BAföG-Amt?</td><td>offen</td><td>22.12.</td><td>Ergebnis steht als Zahl auf einer Folie</td></tr>
+      <tr><td>Nutzungsbedingungen stw.berlin prüfen, sonst Vorlage von Hand pflegen</td><td>offen</td><td>23.12.</td><td>Entscheidung steht in PROJECT.md</td></tr>
       <tr><td>Phase 2 planen (/gsd-plan-phase 2)</td><td>offen</td><td>21.12.</td><td>PLAN.md geprüft</td></tr>
       <tr><td>MCP in main übernehmen (bei Option C)</td><td>offen</td><td>nach Phase 2</td><td>Schutzregel geändert, Tests grün, Review durch</td></tr>
       <tr><td>Phase-1-Abnahme abschließen (README-Test)</td><td>offen</td><td>21.12.</td><td>01-UAT.md vollständig</td></tr>
