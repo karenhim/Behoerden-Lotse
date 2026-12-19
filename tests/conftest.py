@@ -114,3 +114,23 @@ def web(lotse):
     server.shutdown()
     server.server_close()
     app.STATE["lotse"] = old_lotse
+
+
+@pytest.fixture
+def letter_file(tmp_path, lotse):
+    """Factory: writes a letter into tmp_path and teaches the fake model its gold answer.
+
+    The fake model finds a letter by the first 40 characters of the masked text, so every
+    letter needs a unique first line (Pitfall 12).
+    """
+    counter = [0]
+
+    def make(text, gold, letter_type="finanzamt", name="brief.txt"):
+        counter[0] += 1
+        path = tmp_path / name
+        path.write_text(text, encoding="utf-8")
+        lotse.llm.gold.append({"id": f"custom-{counter[0]}", "letter_type": letter_type,
+                               "text": text, "gold": gold})
+        return path
+
+    return make
