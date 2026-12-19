@@ -1,9 +1,12 @@
 """Architekturwächter: Routenschicht, Transaktionen nur im Kern, Briefdaten nur über den Kern."""
 import ast
 import re
+import subprocess
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+SAMPLE = ROOT / "gold" / "samples" / "finanzamt_01.txt"
 
 # D-17 Kern, D-19 Memory-API: nur diese Module dürfen SQL auf letter/corrections enthalten.
 LETTER_DATA_LAYER = {"core.py", "db.py", "memory.py"}
@@ -139,3 +142,61 @@ def test_jinja_autoescape_contexts():
     assert "&#34; onmouseover=&#34;x" in html
     assert "<script>" not in html
     assert app.ENV.autoescape("seite.html")
+
+
+def test_core_runs_without_server(tmp_path, fake_llm_cls):
+    import core
+    from sweep import load_gold
+    probe = subprocess.run([sys.executable, "-c", "import core, sys; print('app' in sys.modules)"],
+                           cwd=ROOT, capture_output=True, text=True)
+    assert probe.returncode == 0, probe.stderr
+    assert probe.stdout.strip() == "False"
+    lotse = core.Lotse.open(tmp_path / "a.db", fake_llm_cls(load_gold()))
+    try:
+        result = lotse.start_letter(SAMPLE, send=True, store=True)
+        assert result["prediction"]["sender"] == "Finanzamt Berlin-Mitte"
+        assert lotse.conn.execute("SELECT COUNT(*) FROM letter").fetchone()[0] == 1
+    finally:
+        lotse.close()
+
+
+def test_core_matches_web(tmp_path, web, fake_llm_cls):
+    import core
+    from sweep import load_gold
+    query = "SELECT pred_json, conf_json, letter_type, explanation_text FROM letter"
+    kern = core.Lotse.open(tmp_path / "kern" / "a.db", fake_llm_cls(load_gold()))
+    try:
+        kern.start_letter(SAMPLE, send=True, store=True)
+        direct = [tuple(row) for row in kern.conn.execute(query)]
+    finally:
+        kern.close()
+    status, _, body = web.request("POST", "/api/letters?send=1&store=1",
+                                  body=SAMPLE.read_bytes(),
+                                  headers={"X-Filename": "finanzamt_01.txt"})
+    assert status == 200, body[:200]
+    via_web = [tuple(row) for row in web.lotse.conn.execute(query)]
+    assert len(direct) == len(via_web) == 1
+    assert direct == via_web
+
+
+def test_model_never_called_inside_transaction(tmp_path, fake_llm_cls):
+    import core
+    from sweep import load_gold
+
+    class Watching(fake_llm_cls):
+        owner = None
+        checked = 0
+
+        def __call__(self, **kw):
+            assert not self.owner.conn.in_transaction, "Modellaufruf innerhalb einer Transaktion"
+            Watching.checked += 1
+            return super().__call__(**kw)
+
+    llm = Watching(load_gold())
+    lotse = core.Lotse.open(tmp_path / "a.db", llm)
+    llm.owner = lotse
+    try:
+        lotse.start_letter(SAMPLE, send=True, store=True)
+    finally:
+        lotse.close()
+    assert Watching.checked >= 2  # Extraktion und Erklärung
