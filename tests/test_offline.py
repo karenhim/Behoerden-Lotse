@@ -1,4 +1,5 @@
 """Tests that need no API key: scoring, masking, memory, calendar, rule gate."""
+import io
 import json
 from datetime import date
 
@@ -7,6 +8,7 @@ from extractor import SCHEMA, build_messages
 from grader import grade, normalize_date, sender_correct, word_overlap
 from harness import Harness, load_harness
 from ics import make_ics
+import ocr
 from memory import Memory
 from privacy import mask
 from reflection import reflect
@@ -116,6 +118,41 @@ def test_ics_all_day_event():
     assert "DTEND;VALUE=DATE:20270116" in ics
     assert r"receipts\, now" in ics
     assert ics.startswith("BEGIN:VCALENDAR\r\n")
+
+
+# --- PDF text layer (D-16) --------------------------------------------------------
+
+def tiny_pdf(text):
+    """One-page PDF with a Helvetica text object; standard library only."""
+    stream = f"BT /F1 12 Tf 50 750 Td ({text}) Tj ET".encode("latin-1")
+    objs = [b"<< /Type /Catalog /Pages 2 0 R >>", b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+            b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R "
+            b"/Resources << /Font << /F1 5 0 R >> >> >>",
+            b"<< /Length %d >>\nstream\n" % len(stream) + stream + b"\nendstream",
+            b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"]
+    out = io.BytesIO()
+    out.write(b"%PDF-1.4\n")
+    offs = []
+    for i, o in enumerate(objs, 1):
+        offs.append(out.tell())
+        out.write(b"%d 0 obj\n" % i + o + b"\nendobj\n")
+    x = out.tell()
+    out.write(b"xref\n0 %d\n0000000000 65535 f \n" % (len(objs) + 1))
+    for o in offs:
+        out.write(b"%010d 00000 n \n" % o)
+    out.write(b"trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % (len(objs) + 1, x))
+    return out.getvalue()
+
+
+def test_pdf_text_layer_read_locally(tmp_path):
+    text = "Finanzamt Berlin-Mitte bittet um Unterlagen bis zum 15.01.2027 einzureichen."
+    path = tmp_path / "brief.pdf"
+    path.write_bytes(tiny_pdf(text))
+
+    def llm(**kwargs):
+        raise AssertionError("kein Modellaufruf erwartet")
+
+    assert ocr.read_letter(path, llm) == text
 
 
 # --- sweep, reflection gate, corrections (fake LLM) -----------------------------
