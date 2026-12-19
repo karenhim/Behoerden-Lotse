@@ -35,7 +35,7 @@ Anforderungen: FUND-01 bis FUND-07, DATA-01 bis DATA-03. Nicht in dieser Phase: 
 - **D-09:** **Mobil zuerst**: Seiten funktionieren auf dem Handy, Upload über **zwei Knöpfe**: „Foto aufnehmen“ (`accept="image/*"`, `capture`) öffnet direkt die Kamera, „Datei wählen“ (`accept="image/*,application/pdf"`, ohne `capture`) erlaubt Foto oder PDF. (Geändert am 18.12.2026 von der Nutzerin bestätigt: ein Feld mit `capture` sperrt auf vielen Handys die PDF-Auswahl.) Die Demo läuft am Laptop; Zugriff vom Handy im LAN ist kein Ziel dieser Phase.
 
 ### Altbestand
-- **D-10:** Die 12 erfundenen Briefe und Korrekturen aus `data/memory.db` werden in `lotse.db` importiert und als **Altbestand** markiert: Sie bleiben Beispiele im Korrektur-Gedächtnis, erscheinen aber nicht in der Behördenübersicht. Import idempotent.
+- **D-10:** Die 11 erfundenen Korrekturen aus `data/memory.db` werden in `lotse.db` importiert und als **Altbestand** markiert: Sie bleiben Beispiele im Korrektur-Gedächtnis, erscheinen aber nicht in der Behördenübersicht. Import idempotent. *(Korrigiert am 19.12.2026: vorher „12 Briefe und Korrekturen“; gemessen sind 11 Zeilen in `corrections`.)*
 - **D-11:** Das bisherige Bewertungs-Dashboard (`viewer.py`, `/dashboard`) bleibt **im Lern-Dashboard als Abschnitt „Baseline v0“** erreichbar, bis Phase 4 es durch BAföG-Zahlen ersetzt.
 - **D-12:** Brieftypen (`LETTER_TYPES`) bleiben in Phase 1 unverändert; BAföG kommt in Phase 2. So bleiben die bestehenden Tests und der Vergleich mit Baseline v0 gültig.
 
