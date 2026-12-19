@@ -12,6 +12,9 @@
   </dl>
   <p class="explanation">{{ explanation.text }}</p>
   <p class="ki-hinweis"><strong>{{ explanation.label }}</strong></p>
+{% if saved and prediction.deadline %}
+  <p><a href="/ics/{{ id }}">Frist in den Kalender (.ics)</a></p>
+{% endif %}
   <p class="hinweis">{% if saved %}Gespeichert (geschwärzt).{% else %}Nicht gespeichert: Das Ergebnis wird nur angezeigt.{% endif %}</p>
   <details>
     <summary>Was die KI gesehen hat (persönliche Daten geschwärzt)</summary>

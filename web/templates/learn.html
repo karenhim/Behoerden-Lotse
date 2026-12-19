@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}Lern-Dashboard · Behörden-Lotse{% endblock %}
+{% block content %}
+{% set field_names = {"sender": "Absender", "deadline": "Frist", "action": "Zu tun"} %}
+    <h1>Lern-Dashboard</h1>
+    <h2>Deine Einwilligungen</h2>
+{% if not dashboard.letters %}
+    <p class="hinweis">Noch keine Briefe.</p>
+{% else %}
+    <table>
+      <thead>
+        <tr>
+          <th>Einwilligung</th>
+          <th>Briefe</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><th scope="row">Nur senden</th><td>{{ dashboard.consent.nur_senden }}</td></tr>
+        <tr><th scope="row">Senden und speichern</th><td>{{ dashboard.consent.speichern }}</td></tr>
+        <tr><th scope="row">Senden, speichern und lernen</th><td>{{ dashboard.consent.speichern_lernen }}</td></tr>
+      </tbody>
+    </table>
+{% endif %}
+    <h2>Deine Korrekturen</h2>
+{% if not dashboard.user_corrections %}
+    <p class="hinweis">Noch keine Korrekturen.</p>
+{% else %}
+    <ul>
+{% for c in dashboard.user_corrections %}
+      <li>{{ field_names.get(c.field, c.field) }}: vorher „{{ c.wrong if c.wrong else "leer" }}“, nachher „{{ c.right if c.right else "leer" }}“ ({{ c.created_at }})</li>
+{% endfor %}
+    </ul>
+{% endif %}
+{% if dashboard.stats.correction_rate is not none %}
+    <p>Korrekturquote: {{ (dashboard.stats.correction_rate * 100) | round(1) }} % (bezogen auf Briefe mit Einwilligung zum Lernen)</p>
+{% endif %}
+    <p>Altbestand (importiert): {{ dashboard.legacy_corrections }}</p>
+    <p>Beispiele aus der Entwicklung mit erfundenen Briefen, keine Nutzerdaten.</p>
+    <h2>Baseline v0</h2>
+    <p>Bisherige Auswertung mit erfundenen Briefen; wird in Phase 4 durch BAföG-Zahlen ersetzt.</p>
+{% if baseline_available %}
+    <iframe src="/baseline" title="Baseline v0" sandbox="allow-scripts" loading="lazy"></iframe>
+{% else %}
+    <p class="hinweis">Noch keine Auswertung erstellt. Erzeugen mit python sweep.py und danach python viewer.py.</p>
+{% endif %}
+{% endblock %}

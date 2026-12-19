@@ -33,6 +33,11 @@ MAX_CORRECTION_BYTES = 10_000
 ALLOWED = {".txt", ".pdf", ".jpg", ".jpeg", ".png", ".webp"}
 MAX_UPLOAD_BYTES = 15 * 1024 * 1024
 LETTER_ID = re.compile(r"^[0-9a-f]{10}$")
+BASELINE_PATH = HERE / "dashboard" / "index.html"  # written by viewer.py, git-ignored
+# The baseline page needs inline style and script; `sandbox` gives it a foreign origin, so it
+# cannot send requests with the X-Lotse header to this server (T-01-26).
+BASELINE_CSP = ("sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'; "
+                "style-src 'unsafe-inline'; img-src data:; frame-ancestors 'self'")
 SECURITY_HEADERS = {
     "Content-Security-Policy": "default-src 'self'",
     "X-Content-Type-Options": "nosniff",
@@ -57,9 +62,12 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(status)
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(data)))
-        for k, v in SECURITY_HEADERS.items():
-            self.send_header(k, v)
-        for k, v in (extra or {}).items():
+        headers = dict(SECURITY_HEADERS)
+        for k, v in (extra or {}).items():  # an extra header replaces a default of the same name
+            for name in [n for n in headers if n.lower() == k.lower()]:
+                del headers[name]
+            headers[k] = v
+        for k, v in headers.items():
             self.send_header(k, v)
         self.end_headers()
         self.wfile.write(data)
@@ -127,9 +135,35 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/uebersicht":
             return self._html(render("overview.html", letters=STATE["lotse"].overview(),
                                      active="overview"))
+        if path == "/lernen":
+            return self._html(render("learn.html", dashboard=STATE["lotse"].dashboard(),
+                                     baseline_available=BASELINE_PATH.is_file(), active="learn"))
+        if path == "/baseline":
+            return self._baseline()
+        if path.startswith("/ics/"):
+            return self._ics(path[len("/ics/"):])
         if path.startswith("/static/"):
             return self._static(path[len("/static/"):])
         self._json({"error": "Nicht gefunden"}, 404)
+
+    def _baseline(self):
+        """The locally built baseline page, read on every request; sandboxed by its own CSP."""
+        try:
+            data = BASELINE_PATH.read_bytes()
+        except OSError:  # not built yet
+            return self._json({"error": "Nicht gefunden"}, 404)
+        self._send(200, data, "text/html; charset=utf-8", {"Content-Security-Policy": BASELINE_CSP})
+
+    def _ics(self, letter_id):
+        """Calendar file made on request for a stored letter with a deadline (D-18)."""
+        try:
+            found = LETTER_ID.match(letter_id) and STATE["lotse"].ics_for(letter_id)
+        except core.NotFound:
+            found = None
+        if not found:
+            return self._json({"error": "Nicht gefunden"}, 404)
+        self._send(200, found, "text/calendar; charset=utf-8",
+                   {"Content-Disposition": f'attachment; filename="frist-{letter_id}.ics"'})
 
     def _static(self, rel):
         """Serve a file from web/static: only inside STATIC and only for known suffixes."""

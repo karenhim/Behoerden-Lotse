@@ -494,3 +494,134 @@ def test_core_overview_without_server(lotse, letter_file):
                             "corrected"}
     assert rows[0]["deadline"] == "2027-02-01" and rows[0]["corrected"] is False
     assert rows[0]["id"] == ids["Amt Zwei"]
+
+
+# --- Plan 01-07, Aufgabe 2: Lern-Dashboard, Baseline v0 und Kalender-Download -----------------
+
+BASELINE_CSP = ("sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'; "
+                "style-src 'unsafe-inline'; img-src data:; frame-ancestors 'self'")
+
+
+def letter_ids_by_sender(web):
+    rows = web.lotse.conn.execute("SELECT id, pred_json FROM letter WHERE pred_json IS NOT NULL")
+    return {json.loads(r["pred_json"])["sender"]: r["id"] for r in rows}
+
+
+def test_learn_tab_empty_states(web, monkeypatch, tmp_path):
+    import app
+    monkeypatch.setattr(app, "BASELINE_PATH", tmp_path / "gibt-es-nicht.html")
+
+    status, headers, body = web.request("GET", "/lernen")
+    html = body.decode("utf-8")
+
+    assert status == 200 and headers["content-type"].startswith("text/html")
+    nav = _Nav()
+    nav.feed(html)
+    assert [a["href"] for a in nav.links if a.get("aria-current") == "page"] == ["/lernen"]
+    assert "Noch keine Briefe." in html and "Noch keine Korrekturen." in html
+    assert "<h2>Baseline v0</h2>" in html and "<iframe" not in html
+    assert "python sweep.py" in html and "python viewer.py" in html
+    assert web.request("GET", "/baseline")[0] == 404
+
+
+def test_learn_tab_counts(web, letter_file):
+    store_letter(web, letter_file, "Amt Nur Senden", store=False)
+    store_letter(web, letter_file, "Amt Speichern", store=True)
+    store_letter(web, letter_file, "Amt Lernen", store=True, learn=True)
+    ids = letter_ids_by_sender(web)
+    web.lotse.correct_letter(ids["Amt Lernen"], "deadline", "15.01.2027")
+    for n in (1, 2):
+        web.lotse.memory.add(source_id=f"legacy-{n}", letter_type="other", masked_text="Altbrief",
+                             field="sender", wrong="a", right="b", origin="legacy")
+
+    html = web.request("GET", "/lernen")[2].decode("utf-8")
+
+    for label in ("Nur senden", "Senden und speichern", "Senden, speichern und lernen"):
+        assert re.search(rf"<th scope=\"row\">{label}</th>\s*<td>1</td>", html), label
+    assert "Noch keine Briefe." not in html and "Noch keine Korrekturen." not in html
+    assert "Frist" in html and "2027-01-15" in html and "vorher" in html and "nachher" in html
+    assert "Altbestand (importiert): 2" in html
+    assert "Altbrief" not in html and "legacy-1" not in html  # legacy rows only as a number
+    assert "Korrekturquote" in html and "bezogen auf Briefe mit Einwilligung zum Lernen" in html
+
+
+def test_core_dashboard_without_server(lotse, letter_file):
+    for sender, store, learn in (("Amt A", False, False), ("Amt B", True, False),
+                                 ("Amt C", True, True)):
+        text = f"Amt {sender} Kerntafel Posteingang\nBitte Unterlagen senden.\n"
+        path = letter_file(text, {"sender": sender, "deadline": None, "action": "Unterlagen senden"},
+                           name=f"{sender}.txt")
+        result = lotse.start_letter(path, send=True, store=store, learn=learn)
+    lotse.correct_letter(result["id"], "sender", "Amt C neu")
+    lotse.memory.add(source_id="legacy-1", letter_type="other", masked_text="Altbrief",
+                     field="sender", wrong="a", right="b", origin="legacy")
+
+    data = lotse.dashboard()
+
+    assert data["letters"] == 3
+    assert data["consent"] == {"nur_senden": 1, "speichern": 1, "speichern_lernen": 1}
+    assert [(c["field"], c["right"]) for c in data["user_corrections"]] == [("sender", "Amt C neu")]
+    assert data["legacy_corrections"] == 1
+    assert data["stats"] == lotse.pilot_stats()
+
+
+def test_baseline_iframe_sandboxed(web, monkeypatch, tmp_path):
+    import app
+    import http.client
+    page = tmp_path / "index.html"
+    page.write_text("<html><script>1</script></html>", encoding="utf-8")
+    monkeypatch.setattr(app, "BASELINE_PATH", page)
+
+    html = web.request("GET", "/lernen")[2].decode("utf-8")
+    status, headers, body = web.request("GET", "/baseline")
+
+    assert '<iframe src="/baseline" title="Baseline v0" sandbox="allow-scripts"' in html
+    assert "Noch keine Auswertung erstellt." not in html
+    assert status == 200 and headers["content-type"].startswith("text/html")
+    assert headers["content-security-policy"] == BASELINE_CSP
+    assert body == page.read_bytes()
+    conn = http.client.HTTPConnection("127.0.0.1", web.port, timeout=30)  # no doubled header
+    try:
+        conn.request("GET", "/baseline")
+        resp = conn.getresponse()
+        resp.read()
+        assert resp.msg.get_all("Content-Security-Policy") == [BASELINE_CSP]
+    finally:
+        conn.close()
+
+
+def test_ics_download(web, letter_file):
+    deadline_text = "Amt Kalenderprobe Fristbrief Posteingang\nFrist: 15.01.2027\n"
+    gold = {"sender": "Amt Kalender", "deadline": "2027-01-15", "action": "Unterlagen senden"}
+    letter_file(deadline_text, gold)
+    status, _, body = web.request("POST", "/api/letters?send=1&store=1&learn=0",
+                                  body=deadline_text.encode("utf-8"), headers=LETTER_FILENAME)
+    stored = body.decode("utf-8")
+    lid = letter_ids_by_sender(web)["Amt Kalender"]
+
+    status, headers, ics = web.request("GET", f"/ics/{lid}")
+
+    assert status == 200
+    assert headers["content-type"] == "text/calendar; charset=utf-8"
+    assert headers["content-disposition"] == f'attachment; filename="frist-{lid}.ics"'
+    assert "DTSTART;VALUE=DATE:20270115" in ics.decode("utf-8")
+    assert f'href="/ics/{lid}"' in stored and "Frist in den Kalender (.ics)" in stored
+
+    unsaved = "Amt Kalenderprobe Ohne Speichern Posteingang\nFrist: 15.01.2027\n"
+    letter_file(unsaved, {**gold, "sender": "Amt Ungespeichert"})
+    _, _, fragment = web.request("POST", "/api/letters?send=1&store=0", body=unsaved.encode("utf-8"),
+                                 headers=LETTER_FILENAME)
+    assert "/ics/" not in fragment.decode("utf-8")
+    unsaved_id = web.lotse.conn.execute(
+        "SELECT id FROM letter WHERE consent_store = 0").fetchone()["id"]
+    assert web.request("GET", f"/ics/{unsaved_id}")[0] == 404
+
+    for bad in ("../x", "zzzz", "0123456789", "%2e%2e%2fx"):
+        assert web.request("GET", f"/ics/{bad}")[0] == 404, bad
+
+    no_deadline = "Amt Kalenderprobe Ohne Frist Posteingang\nBitte melden.\n"
+    letter_file(no_deadline, {**gold, "sender": "Amt Ohnefrist", "deadline": None})
+    _, _, fragment = web.request("POST", "/api/letters?send=1&store=1",
+                                 body=no_deadline.encode("utf-8"), headers=LETTER_FILENAME)
+    assert "/ics/" not in fragment.decode("utf-8")
+    assert web.request("GET", f"/ics/{letter_ids_by_sender(web)['Amt Ohnefrist']}")[0] == 404

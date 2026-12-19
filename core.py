@@ -167,6 +167,29 @@ class Lotse:
                             "corrected": row["corrected_at"] is not None})
         return letters
 
+    def dashboard(self):
+        """Numbers for the learning dashboard: consents, user corrections, legacy count (D-06).
+
+        Legacy corrections (origin='legacy') are only counted, never listed with the user's own
+        corrections (D-10). core.py never imports analysis (pilot_stats lives here, FUND-07).
+        """
+        one = lambda sql: self.conn.execute(sql).fetchone()[0]  # noqa: E731 (fixed queries)
+        corrections = self.conn.execute(
+            "SELECT field, wrong, right, created_at, letter_id FROM corrections"
+            " WHERE origin = 'user' ORDER BY created_at DESC, id DESC").fetchall()
+        return {
+            "letters": one("SELECT COUNT(*) FROM letter"),
+            "consent": {
+                "nur_senden": one("SELECT COUNT(*) FROM letter WHERE consent_store = 0"),
+                "speichern": one("SELECT COUNT(*) FROM letter"
+                                 " WHERE consent_store = 1 AND consent_learn = 0"),
+                "speichern_lernen": one("SELECT COUNT(*) FROM letter WHERE consent_learn = 1"),
+            },
+            "user_corrections": [dict(row) for row in corrections],
+            "legacy_corrections": one("SELECT COUNT(*) FROM corrections WHERE origin = 'legacy'"),
+            "stats": self.pilot_stats(),
+        }
+
     def pilot_stats(self):
         """Correction rate over letters with learning consent, plus cost and time averages."""
         one = lambda sql: self.conn.execute(sql).fetchone()[0]  # noqa: E731 (fixed queries)
