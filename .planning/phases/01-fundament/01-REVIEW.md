@@ -1,6 +1,6 @@
 ---
 phase: 01-fundament
-reviewed: 2026-12-19T12:00:00Z
+reviewed: 2026-12-19T22:16:07Z
 depth: standard
 files_reviewed: 33
 files_reviewed_list:
@@ -38,17 +38,17 @@ files_reviewed_list:
   - tests/test_viewer.py
   - tests/test_web.py
 findings:
-  critical: 1
-  warning: 9
-  info: 12
-  total: 22
+  critical: 0
+  warning: 10
+  info: 14
+  total: 24
   necessity: 1
 status: issues_found
 ---
 
 # Phase 1: Code Review Report
 
-**Reviewed:** 2026-12-19T12:00:00Z
+**Reviewed:** 2026-12-19T22:16:07Z (Erstprüfung 2026-12-19T12:00:00Z auf Stand `0bd3c18`)
 **Depth:** standard
 **Files Reviewed:** 33
 **Status:** issues_found
@@ -65,9 +65,38 @@ Der Server ist einfädig ohne Socket-Timeout. Er liest bei frühen Ablehnungen d
 
 Nicht geprüft wurden `ocr.py`, `extractor.py`, `explainer.py`, `harness.py`, `sweep.py` und `reflection.py`. Sie liegen außerhalb des Review-Umfangs und wurden nur zur Klärung von Aufrufen gelesen. Die Fallow-Strukturbefunde lagen nicht vor.
 
+**Stand nach der inkrementellen Prüfung:** CR-01 ist behoben (siehe unten). Es gibt keinen offenen kritischen Befund mehr. Neu hinzugekommen sind WR-10, IN-13 und IN-14. Die Zähler im Frontmatter nennen nur offene Befunde: 0 kritisch, 10 Warnungen, 14 Hinweise.
+
+## Inkrementelle Prüfung (Lückenschluss 01-10/01-11)
+
+**Umfang:** `app.py` und `tests/test_design.py`, jeweils vollständig gelesen. Schwerpunkt war der Diff `git diff 0bd3c18 HEAD -- app.py tests/test_design.py`. Er umfasst die Commits `fef7e53` und `cc1c223` (Plan 01-10, CR-01). Plan 01-11 hat nur Daten importiert und Planungsdateien geändert (`78eb4b2`, `b3ac04f`: nur `.planning/ROADMAP.md`, `.planning/STATE.md`, SUMMARY). Quellcode hat er nicht verändert.
+**diff_base:** `0bd3c187c80730eee630db864b4f01ace664da69`
+**Frischer Testlauf:** `python -m pytest -q tests/test_design.py` → `27 passed in 12.53s`.
+
+**Hinweis zu Zeilennummern:** Die Zeilenangaben der älteren Befunde zu `app.py` beziehen sich auf den Stand `0bd3c18`. Ab Zeile 168 hat sich der Code um 10 Zeilen nach unten verschoben: `_create_letter` steht jetzt bei 210-249, `main` bei 269-301. Die Befundtexte sind unverändert übernommen.
+
+**Gegenprüfung CR-01:** Ich habe sie adversarial auf Windows 11 (10.0.26300) mit Python 3.14.6 durchgeführt. Dabei lief der echte `Handler._static` mit einem Rekorder auf `Path.resolve/stat/is_file/read_bytes`. Pfade außerhalb von `STATIC` waren blockiert, damit kein echter SMB-Zugriff entsteht. Für die Pfadbildung habe ich zusätzlich `ntpath.abspath` (`GetFullPathNameW`) beobachtet.
+
+| Eingabe nach `/static/` | Ergebnis |
+|---|---|
+| `//host/share/x.css`, `%5c%5chost%5cshare`, `//?/C:/…` | lexikalisch abgelehnt (führendes `/`), kein Dateisystemaufruf |
+| `C:/…`, `x:y`, `app.css::$DATA` | lexikalisch abgelehnt (`:`), kein Aufruf |
+| `..`, `%2e%2e`, `..%5c`, `fonts/../..` | lexikalisch abgelehnt, kein Aufruf |
+| `/static/` (leer), `//x.css` | abgelehnt, kein Aufruf |
+| `%252e%252e` (doppelt kodiert) | nur einmal `unquote`, wird zu literalem `%2e%2e`, also harmlos |
+| `.. /.. /requirements.txt`, `..\t/…`, `.. ./…` | erreicht `resolve()`. Windows lässt `.. ` als Namen stehen, das Ergebnis bleibt **innerhalb** `STATIC` (`…\static\.. \requirements.txt`), Antwort 404 |
+| `...`, `.../app.css`, `. /app.css`, `app.css.`, `app.css `, `APP.CSS`, `app.css/` | erreicht `resolve()`. Windows kürzt Punkte und Leerzeichen am Segmentende. Das Ergebnis liegt innerhalb `STATIC`, `.../app.css` liefert **200** (siehe WR-10) |
+| `. . /x` | `resolve()` gibt `\\?\C:\…\static\x` zurück. `is_relative_to` ist False, also 404. Die zweite Linie ist hier tragend |
+| `NUL`, `fonts/NUL` | erreicht `resolve()`. `GetFullPathNameW` bildet ihn auf `\\.\NUL` ab, `_getfinalpathname` öffnet also das Gerät (siehe WR-10). Antwort 404 |
+| `a%00.css`, 5000 Zeichen langer Name | erreicht `resolve()`/`is_file()`. Keine Ausnahme, Antwort 404 |
+
+**Ergebnis:** Kein Pfad unter `/static` verlässt `web/static`. Kein Pfad erreicht mehr einen UNC- oder Netzwerkpfad, ein Laufwerk oder einen Datenstrom. Der ursprüngliche Angriff (SMB/NTLM über `//host/share`) ist geschlossen. CR-01 gilt damit als behoben. Die Zusage in Docstring und SUMMARY, abgelehnte Pfade würden „ohne Berührung des Dateisystems“ abgewiesen, gilt aber nur für die geprüften Muster. Windows-spezifische Namensnormalisierung und reservierte Gerätenamen erreichen `resolve()` weiterhin. Das steht als WR-10 unten.
+
 ## Critical Issues
 
 ### CR-01: Statische Route lässt UNC-Pfade durch (Windows), `resolve()` kontaktiert Fremdrechner
+
+**Status: behoben in fef7e53/cc1c223 (01-10), erneut geprüft** am 2026-12-19T22:16:07Z. Die lexikalische Prüfung lehnt `//host/share`, `\\host\share`, Laufwerks- und Datenstrompfade sowie `.`/`..`-Segmente vor jedem Dateisystemzugriff ab. `is_relative_to` bleibt als zweite Linie und greift nachweislich (Fall `. . /x`). Eine Restlücke bei Windows-Namensnormalisierung und Gerätenamen wird als WR-10 geführt. Sie führt nicht aus `STATIC` heraus und nicht ins Netz.
 
 **File:** `app.py:168-180`
 **Issue:** `_static` entfernt das Präfix `/static/` und setzt den Rest in `STATIC / rel` ein. Beginnt `rel` mit `//` oder `\\` (das Backslash wird zuvor zu `/` umgewandelt), ist der Pfad auf Windows absolut. Die Anfrage `GET /static///angreifer/freigabe/x.css` ergibt `rel = "//angreifer/freigabe/x.css"`. Ich habe am Windows-Pfadmodell geprüft: `PureWindowsPath('C:/x/web/static') / '//angreifer/share/x.css'` ergibt `\\angreifer\share\x.css`, und das Basisverzeichnis fällt komplett weg. Danach ruft der Code `.resolve()` auf, bevor der Container-Check (`is_relative_to`) greift. `resolve()` öffnet den UNC-Pfad und baut damit eine SMB-Verbindung zum Fremdrechner auf. Unter Windows kann das einen NTLM-Anmeldeversuch auslösen und damit Hashes des angemeldeten Nutzers preisgeben.
@@ -172,6 +201,28 @@ Die Teststelle `test_server_binds_localhost` sucht den Text `HTTPServer(("127.0.
 **Issue:** Der Test ruft `git cat-file -e pilot/residence:<datei>` auf. In einem frischen Klon, einem CI-Lauf oder einem Worktree ohne diesen lokalen Zweig scheitert er, ohne dass der Code fehlerhaft wäre. `test_mcp_notes_exist` liest `.planning/research/MCP.md`, also ein Planungsartefakt, das in einem Release-Archiv fehlen kann. Beide Tests prüfen Repository-Zustand, nicht Verhalten, und machen die Suite umgebungsabhängig.
 **Fix:** Mit `pytest.skip` abfangen, wenn `git` oder der Zweig fehlt, oder die Tests in ein Prüfskript für Maintainer auslagern.
 
+### WR-10: Windows-Namensnormalisierung und Gerätenamen umgehen die lexikalische Prüfung in `_static` (neu, 01-10)
+
+**File:** `app.py:174-182`
+**Issue:** Die neue Segmentprüfung vergleicht nur exakt mit `"."` und `".."` und lehnt `:` ab. Windows normalisiert Pfadsegmente aber selbst, und zwar erst in `resolve()`:
+
+1. **Reservierte Gerätenamen:** Ein Segment `NUL` (auch `fonts/NUL`) passiert die Prüfung. Auf dieser Maschine (Windows 11, 10.0.26300) bildet `GetFullPathNameW` `C:\…\web\static\fonts\NUL` auf `\\.\NUL` ab. Das ist mit `ntpath.abspath` belegt. `Path.resolve()` ruft `_getfinalpathname` auf, also `CreateFileW`, und öffnet damit das Gerät `\Device\Null`, bevor eine Ablehnung greift. Unter Windows 10 gilt dasselbe auch für `CON`, `AUX`, `PRN`, `COM1`-`COM9` und `LPT1`-`LPT9`, dort sogar mit Endung (`COM1.css`). Das Öffnen eines COM-Ports, etwa eines virtuellen Bluetooth-Ports, kann blockieren. Auf dem einfädigen Server (WR-05) würde das die ganze App anhalten. Das letzte Szenario habe ich nicht ausgelöst, es ist ein abgeleitetes Risiko. Der Plan hat Gerätenamen als T-01-44 bewusst akzeptiert. Der Docstring („rejected before any file system access“) und die SUMMARY („kein einziger Dateisystemaufruf“) behaupten aber mehr, als der Code leistet. Auslösen kann das jede fremde Webseite per `<img src="http://127.0.0.1:8000/static/fonts/NUL">`, denn GET braucht kein `X-Lotse`.
+2. **Punkte und Leerzeichen am Segmentende:** `/static/./app.css` endet absichtlich mit 404 (Testfall in `tests/test_design.py:96`). `/static/.../app.css`, `/static/. /app.css`, `/static/app.css.` und `/static/app.css%20` liefern dagegen **200** mit `app.css`. Das habe ich mit dem echten `Handler._static` nachgeprüft. Windows kürzt `...` und `. ` zu `.`. Aus `STATIC` heraus führt keiner dieser Fälle: `.. /.. /requirements.txt` bleibt literal innerhalb `STATIC`, und `is_relative_to` fängt den Rest ab (`. . /x` ergibt `\\?\…`, Antwort 404). Die Prüfung ist trotzdem nicht so dicht, wie sie wirkt. Ihre Wirksamkeit hängt vom Verhalten der Windows-Version ab und nicht vom Code.
+
+**Fix:** Eine positive Liste für Segmente statt einer Sperrliste verwenden und reservierte Namen ausdrücklich abweisen (`ntpath.isreserved` gibt es ab Python 3.13 auf allen Plattformen; `os.path.isreserved` dagegen nur unter Windows):
+```python
+SEGMENT = re.compile(r"[A-Za-z0-9_-][A-Za-z0-9._-]*")
+
+def _static(self, rel):
+    rel = rel.replace("\\", "/")
+    parts = rel.split("/")
+    if (not rel or any(not SEGMENT.fullmatch(p) or p.endswith(".") for p in parts)
+            or ntpath.isreserved("\\".join(parts))):  # import ntpath
+        return self._json({"error": "Nicht gefunden"}, 404)
+    ...
+```
+`SEGMENT` lehnt leere Segmente ab, ebenso führende Punkte, `:`, Leerzeichen, `?`, `*` und NUL. Der zusätzliche Test für `p.endswith(".")` fängt Fälle wie `app.css.` ab. Testfälle `"/static/fonts/NUL"`, `"/static/.../app.css"`, `"/static/. /app.css"`, `"/static/app.css."` und `"/static/COM1.css"` in `test_static_rejects_before_filesystem_access` aufnehmen. Sie müssen 404 und null Aufrufe ergeben. Den Docstring an das tatsächliche Verhalten anpassen.
+
 ## Info
 
 ### IN-01: Überflüssiger Fehlerfang um `Path.is_file()` (necessity)
@@ -247,8 +298,20 @@ Die Teststelle `test_server_binds_localhost` sucht den Text `HTTPServer(("127.0.
 **Issue:** `next(e for e in self.gold if ...)` hat keinen Standardwert. Lädt eine Person im Offline-Modus einen eigenen Brief hoch, endet das in einer `StopIteration`. `do_POST` zeigt "StopIteration: " ohne Erklärung an. Einen Hinweis wie "Im Offline-Modus nur Beispielbriefe" gibt es nicht.
 **Fix:** Im Offline-Modus Uploads außerhalb der Beispiele mit einer deutschen Fehlermeldung ablehnen oder `next(..., None)` verwenden und eine klare Ausnahme auslösen.
 
+### IN-13: Traversal-Tests zielen auf eine Endung, die der Typfilter ohnehin sperrt; die zweite Linie `is_relative_to` ist ungetestet (neu, 01-10)
+
+**File:** `tests/test_design.py:30-39`, `tests/test_design.py:98-101`; `app.py:183`
+**Issue:** Alle Traversal-Fälle zielen auf `app.py`. `.py` steht nicht in `STATIC_TYPES`, deshalb gäbe `_static` auch ohne Segmentprüfung und ohne `is_relative_to` 404 zurück. Die Zusicherung `b"import" not in body` beweist also nichts über die Eindämmung. Ein echtes Ziel gäbe es: `requirements.txt` im Projektwurzelverzeichnis hat die erlaubte Endung `.txt`. Die Docstring-Zusage „the is_relative_to check stays as a second line“ ist durch keinen Test abgesichert. Würde jemand die Zeile entfernen, bliebe die Suite grün. Dass diese Linie tragend ist, zeigt der Fall `. . /x`: `resolve()` liefert dort `\\?\C:\…`, und nur `is_relative_to` weist ihn ab.
+**Fix:** In `test_static_unknown_suffix_is_404` (oder einem neuen Test) `STATIC` auf ein Unterverzeichnis von `tmp_path` setzen und daneben eine `geheim.txt` anlegen. Dann prüfen, dass `/static/../geheim.txt` und eine Junction/ein Symlink in `STATIC`, der auf `geheim.txt` zeigt, 404 liefern. Der Symlink-Fall prüft gezielt die zweite Linie.
+
+### IN-14: Der Test-Rekorder erkennt Geräteabbildung nicht und deckt nur vier `Path`-Methoden ab (neu, 01-10)
+
+**File:** `tests/test_design.py:55-77`
+**Issue:** `_record_fs_calls` bewertet `inside` rein lexikalisch über `os.path.normpath`. `…\static\fonts\NUL` zählt daher als „innen“, obwohl Windows den Pfad auf `\\.\NUL` abbildet (siehe WR-10). Der Rekorder lässt den Aufruf durch und meldet ihn nicht als außen. Außerdem ersetzt er nur `Path.resolve/stat/is_file/read_bytes`. Ein späterer Umbau auf `os.path.realpath`, `open()` oder `Path.exists()` würde unbemerkt am Rekorder vorbeilaufen. Dann wäre auch das Blockieren von Außenpfaden wirkungslos, das der Docstring zusichert („never reaches the original method“). Der Rekorder taugt für den aktuellen Code, ist aber an dessen genaue Aufrufe gebunden.
+**Fix:** Im Rekorder zusätzlich `ntpath.isreserved` (ab 3.13, plattformunabhängig) prüfen und solche Pfade als außen werten. Ergänzend `os.stat` und `builtins.open` für die Dauer der Anfrage überwachen. Oder, einfacher: mit WR-10 eine positive Segmentliste einführen und den Rekorder auf „kein Aufruf bei Ablehnung“ beschränken, wie es heute schon geschieht.
+
 ---
 
-_Reviewed: 2026-12-19T12:00:00Z_
+_Reviewed: 2026-12-19T22:16:07Z (inkrementell; Erstprüfung 2026-12-19T12:00:00Z)_
 _Reviewer: Claude (gsd-code-reviewer)_
 _Depth: standard_

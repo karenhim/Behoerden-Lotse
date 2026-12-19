@@ -2,6 +2,7 @@
 phase: 01-fundament
 source: 01-REVIEW.md
 recorded: 2026-12-19
+updated: 2026-12-19
 ---
 
 # Code-Review-Disposition Phase 01
@@ -29,4 +30,7 @@ recorded: 2026-12-19
 | IN-10 | info | open |  |
 | IN-11 | info | open |  |
 | IN-12 | info | open |  |
-| CR-01 | critical | open | vom Orchestrator nachgeprüft: PureWindowsPath-Verkettung ergibt UNC-Pfad |
+| CR-01 | critical | fixed | behoben in fef7e53/cc1c223 (Plan 01-10); im inkrementellen Review 2026-12-19 adversarial nachgeprüft, kein Weg aus web/static und kein UNC-Zugriff mehr |
+| WR-10 | warning | open | neu (inkrementelles Review): Gerätenamen (NUL, COM1 …) und Punkt/Leerzeichen am Segmentende erreichen resolve(); kein Ausbruch aus web/static; als T-01-44 im Plan akzeptiert |
+| IN-13 | info | open | neu: Traversal-Tests zielen nur auf .py, zweite Linie is_relative_to ungetestet |
+| IN-14 | info | open | neu: Rekorder prüft nur lexikalisch und nur vier Path-Methoden |
