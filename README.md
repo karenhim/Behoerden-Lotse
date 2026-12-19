@@ -1,313 +1,319 @@
-# BriefBuddy
+# Behörden-Lotse
 
-Turns a photo or PDF of a German official letter (Finanzamt, Bürgeramt, Krankenkasse,
-Rundfunkbeitrag, Jobcenter, Landesamt für Einwanderung) into one result card:
+Der Behörden-Lotse hilft Studierenden in Berlin, Briefe zum BAföG zu verstehen. Man lädt ein
+Foto, ein PDF oder eine Textdatei hoch. Der Lotse schwärzt persönliche Daten und liest daraus
+drei Angaben:
 
-| Field | Example |
+| Angabe | Beispiel |
 |---|---|
-| Sender | Finanzamt Berlin-Mitte |
-| Deadline | 2027-01-15 (plus an `.ics` calendar file) |
-| Required action | Submit the missing receipts for the 2025 income tax return |
-| Plain explanation | 3 sentences in simple English or German, labelled as AI-generated |
+| Absender | Finanzamt Berlin-Mitte |
+| Frist | 2027-01-15 (dazu ein Kalendereintrag als `.ics`-Datei) |
+| Zu tun | Fehlende Belege für die Steuererklärung 2025 einreichen |
 
-It gets more accurate with every user correction. **We do not train or fine-tune a model.**
-BriefBuddy uses Claude (a hosted LLM) and improves it *in context*. Every request carries:
-- a fixed instruction prompt,
-- the 3 most similar past corrections (retrieved from memory),
-- a few short rules, each kept only if it measurably improves the test score.
+Dazu kommt eine kurze Erklärung in einfachem Deutsch oder Englisch, die als KI-Text
+gekennzeichnet ist. Die KI schlägt vor, die Studierenden bestätigen oder korrigieren. Es wird
+kein Modell trainiert: Der Lotse nutzt Claude (ein gehostetes Sprachmodell) und verbessert die
+Antworten im Kontext, mit den drei ähnlichsten früheren Korrekturen und mit Regeln, die nur
+bleiben, wenn sie den Testwert messbar verbessern.
 
-Built on the workshop template `09_Self_Improving_Agents`, with the same loop:
-**measure → diagnose → mutate → re-measure → compare**, every step saved to disk.
+Der Code liegt im Repository `Behoerden-Lotse`. Der lokale Ordner kann noch `BriefBuddy` heißen.
 
 ---
 
-## Quickstart (run the app locally)
+## Schnellstart
 
-Commands are for **Windows Command Prompt (cmd)**. On macOS/Linux, see the note under each step.
+Die Befehle gelten für die Windows-Eingabeaufforderung. Auf macOS und Linux heißt der
+Interpreter `.venv/bin/python`.
 
-### 1. One-time setup
+### 1. Einrichten (einmalig)
+
 ```
 python -m venv .venv
 .venv\Scripts\pip install -r requirements.txt
 .venv\Scripts\python.exe -m pytest -q
 ```
-`pytest` runs offline tests with a fake model, so it needs no API key. Expected result: `15 passed`.
-*macOS/Linux:* `python3 -m venv .venv && .venv/bin/pip install -r requirements.txt`
 
-### 2. API key (every teammate needs their own)
-Create a key at console.anthropic.com → API Keys. Ask the account owner to invite you to the
-team organisation so billing stays in one place. Then run this **once**:
+Die Tests laufen offline mit einem Modell-Ersatz und brauchen keinen API-Schlüssel.
+
+### 2. API-Schlüssel (jede Person braucht einen eigenen)
+
+Der Schlüssel kommt aus der Umgebungsvariable `ANTHROPIC_API_KEY`. Er steht nie in
+`config.yaml`, im Code oder in git. Einen Schlüssel erstellt man unter console.anthropic.com
+im Bereich API Keys. Unter Windows setzt man ihn einmal:
+
 ```
-setx ANTHROPIC_API_KEY "sk-ant-..."
+setx ANTHROPIC_API_KEY "<dein Schlüssel>"
 ```
-**Close the terminal and open a new one** (in VS Code: trash-can icon, then a new terminal).
-Programs that are already running keep the old key until you restart them.
-Check: `echo %ANTHROPIC_API_KEY:~0,10%` should print the start of your key.
-*macOS/Linux:* add `export ANTHROPIC_API_KEY="sk-ant-..."` to `~/.zshrc` or `~/.bashrc`.
-*PowerShell:* `[Environment]::SetEnvironmentVariable("ANTHROPIC_API_KEY","sk-ant-...","User")`.
 
-Never paste the key into chat, code or git. `401 invalid x-api-key` means the key is wrong, or
-the program was started before you set the key: restart it.
+Danach das Terminal schließen und ein neues öffnen, denn bereits laufende Programme behalten
+den alten Wert. Auf macOS und Linux trägt man `export ANTHROPIC_API_KEY=...` in `~/.zshrc`
+oder `~/.bashrc` ein. Den Schlüssel nie in Chats, Code oder git einfügen. Die Datei
+`config.yaml` ist optional: Man kopiert `config.example.yaml` und ändert nur die Einstellungen
+(zum Beispiel `weekly_budget_eur`), die man braucht. Sie ist von git ausgenommen.
 
-### 3. Start the web app
+### 3. App starten
+
 ```
 .venv\Scripts\python.exe app.py
 ```
-Your browser opens **http://localhost:8000**. Then:
-1. Drop a photo, PDF or `.txt` letter, or pick a sample letter, and click **Read letter**.
-2. You get the result card: sender, deadline and action, each with a confidence bar, the
-   3-sentence explanation and an **Add to calendar (.ics)** link.
-3. Something wrong? Enter the right value, tick the consent box and click **Save correction**.
-   Similar letters will now get this correction as an example.
-4. **📈 Evaluation dashboard** in the header shows the test results (see below).
 
-Options: `--port 8080`, `--no-open` (don't open the browser), `--offline` (no API calls; canned
-answers for the sample letters only, shown with a red "OFFLINE MODE" badge; a backup if the
-Wi-Fi fails during a demo).
+Die App läuft unter http://127.0.0.1:8000 und öffnet den Browser. Der Server bindet nur an
+`127.0.0.1`, ist also nur auf dem eigenen Rechner erreichbar.
 
-### Command-line alternative
+Optionen: `--port`, `--no-open` (Browser nicht öffnen), `--db` (andere Datenbankdatei) und
+`--offline`.
+
 ```
-.venv\Scripts\python.exe pipeline.py gold\samples\finanzamt_01.txt
-.venv\Scripts\python.exe pipeline.py C:\Users\you\Downloads\brief.jpg --lang de
-.venv\Scripts\python.exe correct.py <result_id> --field deadline --value 2027-01-15
+.venv\Scripts\python.exe app.py --offline
 ```
+
+Im Offline-Modus gibt es keine Modellaufrufe. Die App antwortet nur auf die Beispielbriefe aus
+`gold/samples` mit vorbereiteten Antworten aus dem Goldset. Das ist ein Notnagel für eine Demo
+ohne Netz, kein Ersatz für die Analyse eigener Briefe.
 
 ---
 
-## Architecture
+## Die drei Reiter
 
-```
- ┌──────────────────────────── USING THE APP (one letter) ─────────────────────────────┐
- │                                                                                     │
- │  Browser ──upload──► app.py (local web server, http://localhost:8000)               │
- │                        │                                                            │
- │                        ▼                                                            │
- │   ocr.py ──► privacy.py ──► extractor.py ──────────► explainer.py ──► result card   │
- │   photo/PDF   mask names,    sender, deadline,        3 plain            + .ics     │
- │   → text      IBAN, IDs …    action + confidence      sentences                     │
- │   (Haiku       (no AI,       (Haiku)                  (Haiku)                       │
- │    vision)     regex)          ▲            ▲                                       │
- │                                │            │                                       │
- │                    3 similar   │            │ learned rules                         │
- │                  corrections   │            │ (harnesses/v1.json …)                 │
- │                                │            │                                       │
- │   "Save correction" ──► correct.py ──► memory.py (SQLite, data/memory.db)           │
- │    (with consent)                                                                   │
- └────────────────────────────────┬────────────────────────────┬───────────────────────┘
-                                  │                            │
- ┌──────────────────────── TESTING / IMPROVING (the "exam") ───┼───────────────────────┐
- │                                 │                            │                      │
- │  gold/letters.jsonl ──► sweep.py ──► grader.py ──► runs/runs.jsonl ──► viewer.py    │
- │  (12 test letters      (runs every   (right or      (one line of       (dashboard,  │
- │   with known right      letter)       wrong per      scores per run)    📈 in app)  │
- │   answers)                            field)                                        │
- │                             │                                                       │
- │                             └──► seed_memory.py: mistakes → memory (as if users     │
- │                                  had corrected them)                                │
- │                             └──► reflection.py (Sonnet): proposes rules, re-runs    │
- │                                  the exam, keeps a rule only if the score holds     │
- └─────────────────────────────────────────────────────────────────────────────────────┘
-```
-
-| Part | File | Model |
+| Reiter | Adresse | Inhalt |
 |---|---|---|
-| Web app | `app.py` | none (Python standard library server) |
-| OCR | `ocr.py` | `claude-haiku-5-5` vision (digital PDFs: text read directly, no AI) |
-| Privacy masking | `privacy.py` | none (regex) |
-| 1. Extraction agent | `extractor.py` | `claude-haiku-5-5`, structured JSON output, confidence per field |
-| 2. Explainer agent | `explainer.py` | `claude-haiku-5-5` |
-| 3. Memory | `memory.py` | none (SQLite + TF-IDF text similarity) |
-| 4. Reflection agent | `reflection.py` | `claude-sonnet-5-5` |
-| 5. Exam / evaluation | `sweep.py`, `grader.py`, `analysis.py`, `compare.py`, `viewer.py` | `claude-haiku-5-5` only as the judge for the free-text action field |
+| Brief hochladen | `/` | Einwilligung, Brief wählen, Ergebnis mit Korrekturformular |
+| Behördenübersicht | `/uebersicht` | Tabelle der gespeicherten Briefe |
+| Lern-Dashboard | `/lernen` | Einwilligungen, Korrekturen, Baseline v0 |
 
-Which model runs where is set in `config.example.yaml`.
+**Brief hochladen.** Oben stehen die drei Einwilligungen (siehe unten). Den Brief gibt man
+über „Foto aufnehmen“ (Kamera am Handy), „Datei wählen“ (Bild oder PDF) oder über einen
+Beispielbrief ein. „Erklärung in“ wählt Einfaches Deutsch oder Englisch, „Brief prüfen“ startet
+die Analyse. Das Ergebnis zeigt Absender, Frist, Zu tun, Brieftyp und die Erklärung mit dem
+KI-Hinweis. Ist der Brief gespeichert und hat er eine Frist, gibt es einen Link „Frist in den
+Kalender (.ics)“. Unter „Was die KI gesehen hat“ steht der geschwärzte Text. Mit der
+Einwilligung zum Lernen erscheint „Stimmt etwas nicht? Korrigiere es.“: Man wählt das Feld
+(Absender, Frist, Zu tun), trägt den richtigen Wert ein und speichert die Korrektur.
+
+**Behördenübersicht.** Eine Tabelle mit Datum, Absender, Brieftyp, Frist, Zu tun und der
+Angabe, ob korrigiert wurde. Sie zeigt nur gespeicherte Briefe. Die Ordnung nach Behörde und
+Vorgang kommt in einer späteren Phase.
+
+**Lern-Dashboard.** Es zeigt, wie viele Briefe mit welcher Einwilligung verarbeitet wurden,
+die eigenen Korrekturen (vorher und nachher), die Korrekturquote bei Briefen mit Einwilligung
+zum Lernen und die Zahl der importierten Altbestands-Korrekturen. Darunter steht „Baseline v0“,
+die bisherige Auswertung mit erfundenen Briefen, eingebettet aus `dashboard/index.html`. Gibt
+es diese Datei noch nicht, nennt die Seite die Befehle `python sweep.py` und danach
+`python viewer.py`. Die Baseline wird in Phase 4 durch BAföG-Zahlen ersetzt.
 
 ---
 
-## Testing: what each test means and how to read it
+## Einwilligung
 
-There are two kinds of tests:
+Beim Hochladen gibt es drei getrennte Entscheidungen. Alle sind zu Beginn **aus**.
 
-| Test | Question it answers | Needs API key? |
-|---|---|---|
-| `pytest` | Does the code work? (fake model, no internet) | No |
-| `sweep.py` and the rest | How *good* is the AI, and does it get better? | Yes (costs ~€0.01 per run) |
+1. **Senden:** Der Brief geht zur Analyse an den KI-Anbieter. Ohne Senden findet keine Analyse
+   statt, der Lotse liest den Brief dann nicht.
+2. **Speichern:** Der geschwärzte Text und das Ergebnis werden gespeichert, für Übersicht und
+   Kalender. Ohne Speichern wird das Ergebnis nur angezeigt.
+3. **Lernen:** Korrekturen dürfen als Beispiele für spätere Briefe dienen. Das geht nur
+   zusammen mit Speichern, das Feld ist sonst gesperrt.
 
-### Key ideas
-- **Gold set** (`gold/letters.jsonl`): 12 test letters where we already know the right
-  sender, deadline and action. It's the exam with an answer key.
-- **Sweep**: one full exam run. The AI reads all 12 letters, and every field is graded right or wrong.
-- **Baseline**: the first sweep, before any improvement. Every later score is compared to it.
-- **Memory on vs. off**: in the app, memory is **always on**. Turning it off only in the exam
-  gives a control group. Same letters, same prompt, with and without memory: the difference
-  (the **learning gain**) is what memory contributes. Without it, we couldn't tell whether
-  memory helps or Claude would have been right anyway.
-- **No cheating** (leave-one-out): while a letter is tested, its own corrections are hidden.
-  Memory can only help through *other, similar* letters.
-- **Harness version** (`v0`, `v1`, …): `v0` is the base prompt; `v1` = `v0` + rules from the
-  reflection step.
+Gespeichert wird ausschließlich geschwärzter Text, nie das Foto oder die Originaldatei. Die
+Einwilligung wird pro Brief festgehalten.
 
-### Ready-to-paste: the full test run
-Run these one at a time, in order (cmd, project folder). The order matters: step 2 uses step 1's
-results, and `--fresh` makes a sweep re-test letters it has already done.
+---
+
+## Daten
+
+Alle Daten liegen in **einer Datei**, `data/lotse.db` (SQLite). Das Schema entsteht aus den
+nummerierten Migrationen in `migrations/`. Der Ordner `data/` ist von git ausgenommen.
+
+Das **Kostenprotokoll** steht in derselben Datei, in der Tabelle `usage`: Für jeden
+Modellaufruf werden Tokens und Kosten festgehalten. Die Kosten der letzten sieben Tage
+vergleicht `python analysis.py` mit `weekly_budget_eur` und warnt bei Überschreitung.
+
+### Import des Altbestands (einmalig)
+
+Frühere Korrekturen liegen noch in `data/memory.db`. Der einmalige Import übernimmt sie nach
+`data/lotse.db`. Zuerst nur zählen:
+
+```
+.venv\Scripts\python.exe import_memory.py --dry-run
+.venv\Scripts\python.exe import_memory.py
+```
+
+Mit `--source` und `--target` lassen sich andere Dateien angeben. Die Korrekturen werden als
+Altbestand markiert, bleiben Beispiele im Korrektur-Gedächtnis und erscheinen nicht in der
+Behördenübersicht. Ein zweiter Lauf ändert nichts. Die alte Datei wird nur gelesen.
+
+---
+
+## Kommandozeile
+
+Dieselben Funktionen ohne Weboberfläche:
+
+```
+.venv\Scripts\python.exe pipeline.py gold\samples\finanzamt_01.txt --send --store
+.venv\Scripts\python.exe correct.py <brief_id> --field deadline --value 2027-01-15
+```
+
+`pipeline.py` liest nichts, solange `--send` fehlt. `--store` speichert die geschwärzte
+Auswertung, `--learn` erlaubt zusätzlich das Lernen aus Korrekturen (nur mit `--store`).
+`correct.py` ändert eines der Felder `sender`, `deadline` oder `action` eines gespeicherten
+Briefs. Mit `--value none` hat der Brief keine Frist. Es gilt die Einwilligung vom Hochladen.
+
+---
+
+## Architektur
+
+- `core.py` ist der gemeinsame Kern und die einzige Stelle mit Schreibtransaktionen auf der
+  Datenbank. Jede Funktion des Lotsen liegt hier.
+- `app.py` enthält nur die Routen des lokalen Webservers (Standardbibliothek) und ruft den
+  Kern auf.
+- `web/templates` enthält die Seiten (jinja2), `web/static` Stile, Skript und Schriften.
+- Der Ablauf eines Briefs: `ocr.py` (Datei zu Text) → `privacy.py` (Schwärzen mit regulären
+  Ausdrücken) → `extractor.py` (Absender, Frist, Zu tun) → `explainer.py` (Erklärung) →
+  Ergebniskarte. `memory.py` liefert die ähnlichsten früheren Korrekturen, `llm.py` kapselt
+  den Anthropic-Client und schreibt das Kostenprotokoll.
+
+Welches Modell wo läuft, steht in `config.example.yaml`.
+
+---
+
+## Tests
+
 ```
 .venv\Scripts\python.exe -m pytest -q
-.venv\Scripts\python.exe sweep.py --fresh --note "baseline v0"
-.venv\Scripts\python.exe seed_memory.py --harness v0
-.venv\Scripts\python.exe sweep.py --no-memory --note "v0 memory off"
-.venv\Scripts\python.exe sweep.py --fresh --note "v0 memory on (seeded)"
-.venv\Scripts\python.exe compare.py --learning-gain v0
-.venv\Scripts\python.exe analysis.py --harness v0
-.venv\Scripts\python.exe viewer.py
 ```
-| Step | What it does |
-|---|---|
-| `pytest` | checks the code with a fake model |
-| `sweep.py` (1st) | **baseline**: exam with today's prompt |
-| `seed_memory.py` | turns the baseline's mistakes into memory entries, as if users had corrected them |
-| `sweep.py --no-memory` | exam with memory **off** (control group) |
-| `sweep.py --fresh` (memory on) | exam with memory **on** |
-| `compare.py --learning-gain` | on minus off = what memory adds |
-| `analysis.py` | lists every mistake, cost per letter, budget warning |
-| `viewer.py` | writes `dashboard/index.html` (also under 📈 in the app) |
 
-Optional, about 10 minutes: let the AI write its own rules, then test them.
-```
-.venv\Scripts\python.exe reflection.py --from v0 --to v1
-.venv\Scripts\python.exe sweep.py --harness v1 --note "v1 learned rules"
-.venv\Scripts\python.exe compare.py --baseline v0 --candidate v1
-.venv\Scripts\python.exe viewer.py
-```
-Quick smoke test with only 3 letters: `.venv\Scripts\python.exe sweep.py --limit 3`.
-
-### How to read a sweep result
-```
-12 letters  overall 75.0%  sender 83.3%  deadline 100.0%  action 41.7%  deadline miss 0.0  EUR/letter 0.00017
-```
-| Part | Meaning |
-|---|---|
-| `12 letters` | how many test letters were graded |
-| `sender 83.3%` | right sender in 10 of 12. Graded by exact match after normalising spelling. |
-| `deadline 100.0%` | right deadline date in 12 of 12 (or correctly "no deadline") |
-| `action 41.7%` | the "what to do" sentence matched in 5 of 12. Graded by an AI judge, see below. |
-| `overall` | average of the three fields |
-| `deadline miss` | share of letters that *have* a deadline where we found none or the wrong one. **The most important number**: a missed deadline is the worst failure for a user. 0.0 = never missed. |
-| `EUR/letter` | API cost per letter for extraction (here €0.00017, about 6,000 letters per €1) |
-
-With 12 letters, **one letter = about 8 percentage points**. Treat small differences as an early
-sign, not proof. Use `--strict` in `reflection.py` and grow the gold set (up to 50 real
-letters) for firmer numbers.
-
-**Always read the reasons, not just the score.** Every graded field has a `reason` in
-`traces/<version>.jsonl`. Our first baseline scored action at 41.7%. The reasons showed the AI's
-answers were correct but *more detailed* than the answer key ("…and bring your old ID"), and
-the judge counted that as wrong. We fixed the judge prompt in `grader.py` so that correct
-extra details are accepted, and re-ran the baseline.
-
-### How to read the dashboard (📈 in the app, or `dashboard/index.html`)
-- **Accuracy curve**: one point per sweep, in order. It should go up as memory and rules are added.
-- **Latest numbers**: the newest run's accuracy per field, deadline miss rate, cost.
-- **Learning gain**: memory on vs. off for the same version. Positive = memory helps.
-- **Rule decisions**: every rule the reflection step proposed, with its measured score and
-  whether it was **kept** or **rejected**.
-- **All runs**: table of every sweep with its note (the `--note` text).
-
-Each sweep adds one line to `runs/runs.jsonl`. It holds only numbers, never letter text,
-so **commit it**: it's the history for the progress presentations.
+Die Tests laufen offline mit einem Modell-Ersatz. Sie prüfen unter anderem Kern, Datenbank,
+Einwilligung, Weboberfläche, Import, Kostenprotokoll und die deutsche Baseline-Seite.
 
 ---
 
-## Gold set
+## Bewertung (Baseline v0)
 
-`gold/letters.jsonl` has one letter per line:
-
-```json
-{"id": "finanzamt_01", "letter_type": "finanzamt", "source": "synthetic",
- "text": "Finanzamt Berlin-Mitte\n...",
- "gold": {"sender": "Finanzamt Berlin-Mitte", "deadline": "2027-01-15",
-          "action": "Submit the missing receipts for the 2025 income tax return"}}
-```
-
-- `deadline` is an ISO date or `null` (nothing to do). `action` is in English and starts with
-  a verb. If there is no task, it is `"No action required"`.
-- The 12 letters shipped here are **synthetic and fictitious** (made-up people, IDs and
-  insurer). Replace or extend them with up to 50 real letters, **anonymised by hand** before
-  they are committed. The automatic masking is a safety net, not a guarantee.
-- `gold/samples/*.txt` are the same letters as plain files, for trying the app.
-- A correction saved with consent (app or `correct.py`) appends the letter to the gold set with
-  `"source": "user"`. Review these entries before the final evaluation: only the corrected field
-  was checked by a person.
-
-## Privacy (DSGVO) and AI Act
-
-- **Masking first.** `privacy.mask()` runs right after OCR, before extraction, storage or
-  retrieval. It masks names after Herr/Frau, the recipient address block, street addresses,
-  postcodes, IBAN, tax numbers and IDs, file numbers, e-mail, phone numbers and birth dates.
-  It is regex-based and cannot catch a bare name on its own line.
-- **Originals are never stored.** The app writes an upload to a temp file, processes it and
-  deletes it. Only the masked text and the result are kept (`data/results/`).
-- **Consent.** A correction is used for learning or testing only after explicit consent.
-  Without consent it only counts toward the correction rate.
-- **Transparency (Art. 50 AI Act).** Every explanation carries an "AI-generated, not legal
-  advice" label.
-- **Data leaves the machine.** The letter text and image go to the Anthropic API. Before a
-  pilot with real users, check the data-processing terms and EU processing options
-  (`inference_geo`) and record the decision.
-- Everything under `data/` is git-ignored.
-
-## Token budget
-
-- One letter costs about 1,400 tokens for extraction. Memory adds at most 3 short excerpts
-  (`memory_examples`), so the prompt does not grow with the number of corrections.
-- Hard cap per extraction prompt (`token_cap_per_letter`, default 4000). If the prompt is too
-  long, retrieved examples are dropped first. The letter itself is never cut: a prompt still
-  over the cap is flagged `over_cap`.
-- Every request is logged with tokens and € in the table `usage` of `data/lotse.db`. `analysis.py` warns when the
-  last 7 days cost more than `weekly_budget_eur`.
-
-To change a setting, copy `config.example.yaml` to `config.yaml` and edit only the keys you
-need. `config.yaml` is git-ignored.
-
-## Project layout
+Das Goldset `gold/letters.jsonl` hat 12 erfundene Briefe mit bekannten richtigen Antworten.
+`python sweep.py` lässt den Lotsen alle Briefe lesen und bewertet jedes Feld. `python viewer.py`
+schreibt daraus `dashboard/index.html` und öffnet sie (`--no-open` öffnet nichts). Dieselbe
+Seite erscheint im Lern-Dashboard unter Baseline v0.
 
 ```
-app.py          web app (upload, result card, correction, dashboard link)
-config.py / config.example.yaml   settings (config.yaml overrides, optional)
-llm.py          Anthropic client wrapper, usage + cost log
-ocr.py          file -> text
-privacy.py      masking
-harness.py      versioned extraction setup: base prompt, rules, memory on/off, k
-extractor.py    extraction agent
-explainer.py    explainer agent
-ics.py          calendar file
-memory.py       corrections store + similarity search
-pipeline.py     one letter end to end (CLI)
-correct.py      user correction with consent (CLI)
-grader.py       field scoring (incl. the AI judge for "action")
-sweep.py        exam runner -> traces/, runs/runs.jsonl
-analysis.py     metrics, mistakes, pilot correction rate, budget
-reflection.py   rule proposal + gold-set gate -> harnesses/, rules/
-compare.py      paired comparison, learning gain
-seed_memory.py  bootstrap memory from gold-set mistakes
-viewer.py       dashboard/index.html
-tests/          offline tests with a fake LLM
+.venv\Scripts\python.exe sweep.py --note "baseline v0"
+.venv\Scripts\python.exe sweep.py --no-memory --note "v0 Gedächtnis aus"
+.venv\Scripts\python.exe analysis.py
+.venv\Scripts\python.exe viewer.py
 ```
 
-Tracked in git: code, `gold/`, `harnesses/`, `rules/`, `runs/`. Derived and regenerable:
-`traces/`, `analysis/`, `comparisons/`, `dashboard/`. Private: `data/`.
+Mit und ohne `--no-memory` entsteht der Lerngewinn: gleicher Brief, gleiche Eingabe, einmal
+mit und einmal ohne Gedächtnis. Beim Prüfen eines Briefs bleiben dessen eigene Korrekturen
+unsichtbar. Bei 12 Briefen entspricht ein Brief etwa 8 Prozentpunkten, kleine Unterschiede
+sind deshalb nur ein Hinweis.
 
-## Known limits
+Das Evaluationswerkzeug schreibt seine Gold-Set-Läufe weiter als JSONL nach `runs/` und
+`traces/`; das ist eine bewusste Ausnahme, denn die App selbst legt Briefe, Korrekturen und
+Kosten nur in `data/lotse.db` ab und erzeugt keine JSONL- oder Ergebnisdateien.
 
-- The model's output varies from run to run. On 12 letters, one letter is about 8 percentage
-  points per field, so treat single-letter changes as noise, or use `--strict` in the rule gate.
-- The action judge is itself a model. Spot-check its verdicts in `traces/*.jsonl` (`reason`).
-- Relative deadlines that depend on delivery ("ein Monat nach Bekanntgabe") are ambiguous.
-  The gold set labels them `null` when the reader doesn't have to act.
-- Some gold labels are a judgement call, e.g. sender "Bürgeramt Mitte" when the letterhead
-  says "Bezirksamt Mitte von Berlin".
+---
 
-## Next steps
+## Datenschutz und KI-Verordnung
 
-React frontend and FastAPI backend in place of `app.py`, PostgreSQL + pgvector in place of
-SQLite + TF-IDF (`memory.Memory` keeps the same interface), login, Tesseract as an offline OCR
-fallback, and a gold set of 50 real, anonymised letters.
+- **Schwärzen zuerst.** `privacy.mask()` läuft direkt nach dem Lesen der Datei, vor Speichern
+  und Suche nach ähnlichen Korrekturen. Es schwärzt Namen nach Herr und Frau, Anschriftenblock,
+  Straßen, Postleitzahlen, IBAN, Steuernummern und Kennzeichen, Aktenzeichen, E-Mail,
+  Telefonnummern und Geburtsdaten. Es arbeitet mit regulären Ausdrücken und erkennt einen
+  einzelnen Namen auf einer eigenen Zeile nicht.
+- **Originale werden nie gespeichert.** Die App schreibt den Upload in eine temporäre Datei,
+  verarbeitet ihn und löscht sie sofort. Gespeichert wird nur der geschwärzte Text mit dem
+  Ergebnis, und nur mit Einwilligung.
+- **Einwilligung.** Gesendet, gespeichert und gelernt wird nur nach getrennter, ausdrücklicher
+  Zustimmung. Ohne Zustimmung zum Lernen wird eine Korrektur nicht abgelegt.
+- **Transparenz (Art. 50 KI-Verordnung).** Jede Erklärung trägt den Hinweis, dass sie
+  KI-erzeugt ist und keine Rechtsberatung ersetzt.
+- **Daten verlassen den Rechner.** Brieftext und Bild gehen an die Anthropic-API. Vor einem
+  Einsatz mit echten Nutzenden die Auftragsverarbeitung und die EU-Verarbeitung prüfen und die
+  Entscheidung festhalten.
+- Alles unter `data/` ist von git ausgenommen.
+
+---
+
+## Pilot Wohnsitz-Anmeldung
+
+Ein früher Versuch, den Lotsen als MCP-Server an Claude anzubinden (Anmeldung der Wohnung
+nach einem Umzug), liegt auf dem Branch `pilot/residence`. Er ist aus `main` entfernt. Die
+Erkenntnisse stehen in `.planning/research/MCP.md`.
+
+---
+
+## Bekannte Grenzen
+
+- Die Modellausgabe schwankt von Lauf zu Lauf. Bei 12 Briefen ist ein einzelner Brief etwa 8
+  Prozentpunkte je Feld, kleine Änderungen sind deshalb Rauschen.
+- Der Richter für das Feld „Zu tun“ ist selbst ein Modell. Die Begründungen stehen in
+  `traces/*.jsonl` und sollten stichprobenweise gelesen werden.
+- Relative Fristen, die vom Zustelltag abhängen („ein Monat nach Bekanntgabe“), sind
+  mehrdeutig.
+- Die Baseline v0 beruht auf erfundenen Briefen und allgemeinen Behörden. Echte BAföG-Zahlen
+  kommen in Phase 4.
+- Die Behördenübersicht ordnet noch nicht nach Behörde und Vorgang.
+
+---
+
+## Entwicklungsweise: GSD × Superpowers
+
+Das Projekt wird mit zwei Werkzeugen für Claude Code gebaut. **GSD** ist der Orchestrator,
+**Superpowers** die Arbeitsweise des programmierenden Agenten.
+
+- **GSD** plant und steuert. Es führt Roadmap, Phasen und Stand in `.planning/`, klärt eine
+  Phase (`/gsd-discuss-phase`), schreibt und prüft die Pläne (`/gsd-plan-phase`), teilt sie in
+  Wellen und startet für jeden Plan einen eigenen Executor-Agenten (`/gsd-execute-phase`). Am
+  Ende prüft ein Verifier das Phasenziel gegen den Code.
+- **Superpowers** legt fest, wie eine einzelne Aufgabe sauber programmiert wird:
+  `test-driven-development` (zuerst ein fehlschlagender Test, dann der Code, dann
+  aufräumen), `systematic-debugging` (erst die Ursache, dann die Änderung),
+  `verification-before-completion` („fertig“ nur mit frisch ausgeführtem Prüfkommando) und
+  `receiving-code-review`.
+
+GSD entscheidet, *was* in welcher Reihenfolge gebaut wird. Superpowers bestimmt, *wie* der
+Agent dabei arbeitet. Die beiden rufen sich nicht direkt auf, sondern sind über drei Stellen
+verbunden:
+
+1. **`.planning/config.json`, Schlüssel `agent_skills`:** Jeder GSD-Agent lädt beim Start seine
+   Superpowers-Skills. Der Executor lädt TDD, Debugging und Verifikation.
+2. **PLAN.md:** Der Planer schreibt die Aufgaben testgetrieben, und jedes Prüfkommando nennt,
+   wann es fehlschlägt (`<fails_when>`).
+3. **SUMMARY.md und VERIFICATION.md:** Die Belege aus `verification-before-completion`
+   (Kommando mit Ausgabe, roter Lauf vor grünem) landen in der SUMMARY. Der Verifier prüft die
+   Phase dagegen.
+
+Die verbindlichen Regeln stehen in `.claude/CLAUDE.md`. Der eigene TDD-Modus von GSD bleibt
+aus, damit TDD nur über Superpowers läuft.
+
+---
+
+## Projektaufbau
+
+```
+app.py            Weboberfläche (nur Routen)
+core.py           gemeinsamer Kern, einzige Stelle mit Schreibtransaktionen
+db.py             SQLite-Verbindung und Migrationen (data/lotse.db)
+migrations/       nummerierte SQL-Dateien
+web/templates/    Seiten (jinja2)
+web/static/       Stile, Skript, Schriften
+config.py / config.example.yaml   Einstellungen (config.yaml überschreibt, optional)
+llm.py            Anthropic-Client, Kostenprotokoll (Tabelle usage)
+ocr.py            Datei zu Text
+privacy.py        Schwärzen
+harness.py        versionierte Extraktion: Prompt, Regeln, Gedächtnis an oder aus
+extractor.py      Extraktion
+explainer.py      Erklärung
+ics.py            Kalenderdatei
+memory.py         Korrektur-Gedächtnis, Suche nach ähnlichen Fällen
+pipeline.py       ein Brief von Anfang bis Ende (Kommandozeile)
+correct.py        Korrektur (Kommandozeile)
+import_memory.py  einmaliger Import des Altbestands
+analysis.py       Kennzahlen und Wochenkosten
+grader.py, sweep.py, compare.py, seed_memory.py, reflection.py, viewer.py   Evaluationswerkzeug
+gold/             Goldset und Beispielbriefe
+runs/             Ergebnisse je Lauf (JSONL, Ausnahme des Evaluationswerkzeugs)
+tests/            Offline-Tests
+```
+
+In git liegen Code, `gold/` und `runs/`. Erzeugt und neu herstellbar sind `traces/`,
+`analysis/`, `comparisons/` und `dashboard/`. Privat ist `data/`.
