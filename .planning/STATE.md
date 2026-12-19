@@ -1,18 +1,18 @@
 ---
 gsd_state_version: "1.0"
-current_phase: 1
+current_phase: 01
 current_phase_name: Fundament
 status: executing
-stopped_at: Phase 1 planned (9 Pläne, 6 Wellen)
-last_updated: "2026-12-19T07:14:41.584Z"
-last_activity: 2026-12-18
-last_activity_desc: "Roadmap erstellt: 4 Phasen, 40 von 40 v1-Anforderungen zugeordnet"
-state_head: 4937b899438152939411a85e365fcc03af13d29c
+stopped_at: Completed 01-01-PLAN.md
+last_updated: "2026-12-19T09:44:11.075Z"
+last_activity: 2026-12-19
+last_activity_desc: Phase 01 execution started
+state_head: ebcecfaf4535e5051955a1af98e211a9edecba6b
 progress:
   total_phases: 4
   completed_phases: 0
   total_plans: 9
-  completed_plans: 0
+  completed_plans: 1
   percent: 0
 ---
 
@@ -23,14 +23,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-12-18)
 
 **Core value:** Ein Brief geht rein, und die Studierende bekommt einen richtigen, mit Quelle belegten nächsten Schritt in ihrem BAföG-Vorgang, von ihr bestätigt; jede Bestätigung macht den Agenten messbar besser.
-**Current focus:** Phase 1 - Fundament (demo-kritisch; Demo-Freeze 2027-01-02, Präsentation 2027-01-05)
+**Current focus:** Phase 01 — Fundament
 
 ## Current Position
 
-Phase: 1 (Fundament) — READY TO EXECUTE
-Plan: Not started
+Phase: 01 (Fundament) — EXECUTING
+Plan: 2 of 9
 Status: Ready to execute
-Last activity: 2026-12-18 — Roadmap erstellt: 4 Phasen, 40 von 40 v1-Anforderungen zugeordnet
+Last activity: 2026-12-19 — Phase 01 execution started
 
 Progress: [░░░░░░░░░░] 0%
 
@@ -52,6 +52,11 @@ Progress: [░░░░░░░░░░] 0%
 - Trend: -
 
 *Updated after each plan completion*
+**Per-Plan Metrics:**
+
+| Plan | Duration | Tasks | Files |
+|------|----------|-------|-------|
+| Phase 1 P01 | mehrere Sitzungen | 3 tasks | 6 files |
 
 ## Accumulated Context
 
@@ -64,6 +69,8 @@ Aktuelle Entscheidungen für die Arbeit:
 - [Roadmap]: DEMO-01 und DEMO-02 liegen in Phase 2 (schließen den Schnitt ab), nicht in Phase 4
 - [Roadmap]: Phase 4 hängt nur an Phase 2 und darf bei Zeitnot vor Phase 3 laufen
 - [Roadmap]: Oberfläche mit Jinja2 und kleinem `app.js`; flaches Modul-Layout; `service.berlin.de` und `berlin.de` nicht in der Allowlist
+- [Phase 1]: D-16: pypdf>=7.4,<8 beibehalten (installiert 7.4.2, Suite grün); kein Rückfall auf >=7.2
+- [Phase 1]: Commits direkt auf main erlaubt (git.allow_default_branch_commits=true, Nutzerentscheidung)
 
 ### Pending Todos
 
@@ -88,6 +95,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-18T12:57:49.592Z
-Stopped at: Phase 1 geplant (9 Pläne, 6 Wellen), Planprüfung 3/3 ohne Blocker, Warnungen nachgebessert
-Resume file: .planning/phases/01-fundament/01-CONTEXT.md
+Last session: 2026-12-19T09:44:10.946Z
+Stopped at: Completed 01-01-PLAN.md
+Resume file: None

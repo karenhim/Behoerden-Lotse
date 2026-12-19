@@ -9,7 +9,7 @@ Grundlage: PROJECT.md, `.planning/research/` (STACK, FEATURES, ARCHITECTURE, PIT
 
 ### Fundament (FUND)
 
-- [ ] **FUND-01**: Der Pilot Wohnsitz-Anmeldung ist entfernt (vorher auf einem eigenen Branch gesichert); die App startet und alle Tests laufen ohne ihn.
+- [x] **FUND-01**: Der Pilot Wohnsitz-Anmeldung ist entfernt (vorher auf einem eigenen Branch gesichert); die App startet und alle Tests laufen ohne ihn.
 - [ ] **FUND-02**: Alle Daten (Briefe, Karten, Vorgänge, Meilensteine, Quellen, Lernereignisse, Korrektur-Gedächtnis) liegen in einer SQLite-Datei; Ergebnis-JSON und JSONL-Schreibpfade der App entfallen (dokumentierte Ausnahme: das Evaluationswerkzeug `sweep.py`/`reflection.py` mit `traces/` und `runs/runs.jsonl`, D-25).
 - [ ] **FUND-03**: Das Schema wird über nummerierte Migrationen (`PRAGMA user_version`) angelegt; ein einmaliges Import-Skript übernimmt den vorhandenen Bestand aus `memory.db`.
 - [ ] **FUND-04**: Ein Speichervorgang schreibt in genau einer Transaktion; es gibt keinen Zustand, in dem nur ein Teil gespeichert ist (dokumentierte Ausnahme: die Kostenzeile in `usage` bleibt nach einem gescheiterten Speichern stehen, weil die Kosten angefallen sind, D-28).
@@ -109,7 +109,7 @@ Welche Phase welche Anforderung abdeckt. Spaltenköpfe und Statuswörter bleiben
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| FUND-01 | Phase 1 | Pending |
+| FUND-01 | Phase 1 | Complete |
 | FUND-02 | Phase 1 | Pending |
 | FUND-03 | Phase 1 | Pending |
 | FUND-04 | Phase 1 | Pending |
