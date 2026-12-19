@@ -168,8 +168,11 @@ class Handler(BaseHTTPRequestHandler):
     def _static(self, rel):
         """Serve a file from web/static: only inside STATIC and only for known suffixes."""
         rel = rel.replace("\\", "/")  # a backslash is a separator on Windows
+        parts = [p for p in rel.split("/") if p]
+        if rel.startswith("/"):  # UNC (//host/share) or drive root (/x.css): CR-01
+            return self._json({"error": "Nicht gefunden"}, 404)
         try:
-            target = (STATIC / rel).resolve()
+            target = (STATIC / Path(*parts)).resolve()
             inside = target.is_relative_to(STATIC.resolve())
             ctype = STATIC_TYPES.get(target.suffix.lower())
             if not (inside and ctype and target.is_file()):

@@ -1,4 +1,6 @@
 """Startseite, statische Auslieferung, Pfadschutz, Gestaltung (Plan 01-05: FUND-05, FUND-06, D-07, D-09)."""
+import os
+import pathlib
 from pathlib import Path
 
 import pytest
@@ -48,6 +50,56 @@ def test_static_unknown_suffix_is_404(web, tmp_path, monkeypatch):
 
 def test_static_missing_file_is_404(web):
     assert web.request("GET", "/static/fehlt.css")[0] == 404
+
+
+def _record_fs_calls(m):
+    """Record every Path.resolve/stat/is_file/read_bytes call while `m` is active (CR-01).
+
+    Each call is stored as (name, path, inside). `inside` is purely lexical (normpath, no
+    file system). A path outside app.STATIC is blocked with OSError and never reaches the
+    original method, so even a red run cannot contact a foreign host over SMB.
+    """
+    import app
+    calls = []
+
+    def wrap(name, original):
+        def recorder(self, *args, **kwargs):
+            path = os.fspath(self)
+            inside = pathlib.Path(os.path.normpath(path)).is_relative_to(app.STATIC)
+            calls.append((name, path, inside))
+            if not inside:
+                raise OSError("vom Test blockiert")
+            return original(self, *args, **kwargs)
+        return recorder
+
+    for name in ("resolve", "stat", "is_file", "read_bytes"):
+        m.setattr(pathlib.Path, name, wrap(name, getattr(pathlib.Path, name)))
+    return calls
+
+
+def test_static_recorder_sees_inside_calls(web, monkeypatch):
+    import app
+    with monkeypatch.context() as m:
+        calls = _record_fs_calls(m)
+        status, _, _ = web.request("GET", "/static/app.css")
+    assert status == 200
+    assert calls, "Rekorder hat keinen Aufruf aus dem Server-Thread gesehen"
+    assert all(inside for _, _, inside in calls), calls
+    assert all(Path(p).is_relative_to(app.STATIC) for _, p, _ in calls), calls
+
+
+@pytest.mark.parametrize("path", [
+    "/static///host/share/x.css",
+    "/static/%5c%5chost%5cshare%5cx.css",
+    "/static//x.css",
+], ids=lambda p: p)
+def test_static_rejects_before_filesystem_access(web, monkeypatch, path):
+    with monkeypatch.context() as m:
+        calls = _record_fs_calls(m)
+        status, _, body = web.request("GET", path)
+    assert status == 404, (status, calls)
+    assert "Nicht gefunden" in body.decode("utf-8"), (body, calls)
+    assert calls == [], calls
 
 
 # --- Aufgabe 2: Startseite und Gestaltung -------------------------------------------------
