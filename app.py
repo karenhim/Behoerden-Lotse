@@ -76,6 +76,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         path = unquote(urlsplit(self.path).path)
+        if path == "/":
+            return self._html(render("upload.html"))
         if path.startswith("/static/"):
             return self._static(path[len("/static/"):])
         self._json({"error": "Nicht gefunden"}, 404)

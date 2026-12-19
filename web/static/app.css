@@ -1,0 +1,223 @@
+/* Behörden-Lotse: Gestaltung im Stil der Präsentation (D-07), mobil einspaltig (D-09).
+   Alles kommt vom eigenen Server (CSP default-src 'self'): keine fremden URLs, kein @import. */
+
+@font-face {
+  font-family: "Public Sans";
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+  src: url("/static/fonts/PublicSans-Regular.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Public Sans";
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+  src: url("/static/fonts/PublicSans-Bold.woff2") format("woff2");
+}
+
+/* Kontrast (WCAG): Dunkel/Hell 14:1, Rot/Hell 6,4:1, Hell/Rot 6,4:1, Dunkel/Rosa 8,7:1.
+   Rot auf Rosa nur 4,1:1 und deshalb verboten: Rosa trägt immer dunkle Schrift. */
+:root {
+  --dunkel: #26272B;
+  --hell: #F7F6F2;
+  --rot: #B3131B;
+  --rosa: #F2B8B8;
+  --fokus: var(--rot);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: "Public Sans", system-ui, sans-serif;
+  font-size: 1rem;
+  line-height: 1.5;
+  color: var(--dunkel);
+  background: var(--hell);
+}
+
+header {
+  padding: 1rem 1.25rem;
+  background: var(--dunkel);
+  color: var(--hell);
+  border-bottom: 4px solid var(--rot);
+}
+
+header p {
+  margin: 0;
+}
+
+header .marke {
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+header .untertitel {
+  font-size: 0.875rem;
+}
+
+main {
+  max-width: 48rem;
+  margin: 0 auto;
+  padding: 1.5rem 1.25rem 3rem;
+}
+
+h1 {
+  margin: 0 0 0.75rem;
+  font-size: 1.75rem;
+  line-height: 1.2;
+}
+
+h2 {
+  margin: 1.5rem 0 0.5rem;
+  font-size: 1.25rem;
+}
+
+p {
+  margin: 0 0 1rem;
+}
+
+a {
+  color: var(--rot);
+  font-weight: 700;
+}
+
+label {
+  display: block;
+  margin: 0.75rem 0 0.25rem;
+  font-weight: 700;
+}
+
+input,
+select,
+button {
+  font: inherit;
+  min-height: 44px;
+}
+
+input,
+select {
+  width: 100%;
+  padding: 0.5rem 0.75rem;
+  color: var(--dunkel);
+  background: var(--hell);
+  border: 2px solid var(--dunkel);
+  border-radius: 0.5rem;
+}
+
+input[type="checkbox"],
+input[type="radio"] {
+  width: 1.5rem;
+  min-height: 1.5rem;
+  height: 1.5rem;
+  flex: none;
+}
+
+button,
+.knopf {
+  display: inline-block;
+  padding: 0.5rem 1.25rem;
+  color: var(--hell);
+  background: var(--rot);
+  border: 2px solid var(--rot);
+  border-radius: 0.5rem;
+  font-weight: 700;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+button.sekundaer,
+.knopf.sekundaer {
+  color: var(--rot);
+  background: var(--hell);
+}
+
+button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+:focus-visible {
+  outline: 3px solid var(--fokus);
+  outline-offset: 2px;
+}
+
+header :focus-visible {
+  outline-color: var(--hell);
+}
+
+/* Ergebnisbereich */
+#ergebnis {
+  margin-top: 1.5rem;
+}
+
+dl {
+  margin: 0 0 1rem;
+}
+
+dt {
+  margin-top: 0.75rem;
+  font-weight: 700;
+}
+
+dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Rosa nur als Fläche mit dunkler Schrift */
+.hinweis,
+.fehler,
+.ki-hinweis {
+  margin: 1rem 0;
+  padding: 0.75rem 1rem;
+  color: var(--dunkel);
+  background: var(--rosa);
+  border-radius: 0.5rem;
+}
+
+.fehler {
+  border-left: 6px solid var(--rot);
+  white-space: pre-wrap;
+}
+
+details {
+  margin-top: 1rem;
+}
+
+summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+
+pre {
+  margin: 0.5rem 0 0;
+  padding: 0.75rem;
+  max-height: 14rem;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--dunkel);
+  background: var(--hell);
+  border: 2px solid var(--dunkel);
+  border-radius: 0.5rem;
+}
+
+@media (min-width: 40rem) {
+  main {
+    padding-top: 2rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    scroll-behavior: auto;
+    transition: none;
+    animation: none;
+  }
+}

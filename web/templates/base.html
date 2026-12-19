@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Behörden-Lotse{% endblock %}</title>
+  <link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+  <header>
+    <p class="marke">Behörden-Lotse</p>
+    <p class="untertitel">Behördenbriefe verstehen</p>
+  </header>
+  <main id="inhalt">
+{% block content %}{% endblock %}
+  </main>
+{% block scripts %}{% endblock %}
+</body>
+</html>

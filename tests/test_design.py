@@ -48,3 +48,93 @@ def test_static_unknown_suffix_is_404(web, tmp_path, monkeypatch):
 
 def test_static_missing_file_is_404(web):
     assert web.request("GET", "/static/fehlt.css")[0] == 404
+
+
+# --- Aufgabe 2: Startseite und Gestaltung -------------------------------------------------
+
+import re  # noqa: E402
+
+CSS_PATH = ROOT / "web" / "static" / "app.css"
+TEMPLATE_FILES = sorted((ROOT / "web" / "templates").glob("*.html"))
+
+
+def _css():
+    return CSS_PATH.read_text(encoding="utf-8")
+
+
+def _token(name):
+    match = re.search(rf"--{name}:\s*(#[0-9a-fA-F]{{6}})\b", _css())
+    assert match, f"CSS-Variable --{name} fehlt"
+    return match.group(1)
+
+
+def contrast(hex_a, hex_b):
+    """WCAG-2.1-Kontrastverhältnis zweier #RRGGBB-Farben (relative Leuchtdichte)."""
+    def luminance(hex_color):
+        channels = [int(hex_color[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+        lin = [c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4 for c in channels]
+        return 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2]
+    la, lb = sorted((luminance(hex_a), luminance(hex_b)), reverse=True)
+    return (la + 0.05) / (lb + 0.05)
+
+
+def test_start_page_is_german(web):
+    status, headers, body = web.request("GET", "/")
+    html = body.decode("utf-8")
+    assert status == 200
+    assert headers["content-type"].startswith("text/html")
+    assert '<html lang="de">' in html
+    assert "<h1>Brief hochladen</h1>" in html
+    assert '<section id="ergebnis" aria-live="polite">' in html
+    assert headers["content-security-policy"] == "default-src 'self'"
+    assert headers["x-content-type-options"] == "nosniff"
+
+
+def test_css_served(web):
+    status, headers, _ = web.request("GET", "/static/app.css")
+    assert status == 200
+    assert headers["content-type"].startswith("text/css")
+
+
+def test_palette_tokens():
+    css = _css()
+    for name, value in (("dunkel", "#26272B"), ("hell", "#F7F6F2"),
+                        ("rot", "#B3131B"), ("rosa", "#F2B8B8")):
+        assert _token(name).upper() == value
+    assert re.search(r'font-family:[^;]*"Public Sans"[^;]*system-ui', css)
+
+
+def test_contrast_pairs():
+    dunkel, hell, rot, rosa = (_token(n) for n in ("dunkel", "hell", "rot", "rosa"))
+    for fg, bg in ((dunkel, hell), (rot, hell), (hell, rot), (dunkel, rosa)):
+        assert contrast(fg, bg) >= 4.5, (fg, bg)
+    assert contrast(rot, rosa) < 4.5  # deshalb nie Rot als Text auf Rosa
+    for block in re.findall(r"\{([^{}]*)\}", _css()):
+        red_text = re.search(r"(?<![-\w])color:\s*var\(--rot\)", block)
+        pink_bg = re.search(r"background(-color)?:\s*var\(--rosa\)", block)
+        assert not (red_text and pink_bg), block
+
+
+def test_focus_visible():
+    assert re.search(r":focus-visible[^{]*\{[^}]*outline", _css())
+
+
+def test_no_external_urls():
+    for path in TEMPLATE_FILES + [CSS_PATH]:
+        text = path.read_text(encoding="utf-8")
+        assert "http://" not in text and "https://" not in text, path.name
+
+
+def test_base_links_stylesheet(web):
+    _, _, body = web.request("GET", "/")
+    html = body.decode("utf-8")
+    assert '<link rel="stylesheet" href="/static/app.css">' in html
+    assert 'name="viewport"' in html
+
+
+def test_no_inline_style_or_script():
+    for path in TEMPLATE_FILES:
+        text = path.read_text(encoding="utf-8")
+        assert "<style" not in text, path.name
+        assert not re.search(r"\sstyle\s*=", text), path.name
+        assert not re.search(r"<script(?![^>]*\ssrc=)[^>]*>", text), path.name
