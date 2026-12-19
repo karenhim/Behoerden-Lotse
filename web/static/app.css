@@ -60,6 +60,27 @@ header .untertitel {
   font-size: 0.875rem;
 }
 
+/* Reiter (D-06): Text auf Hell, der aktive Reiter trägt einen roten Balken */
+nav[aria-label="Hauptnavigation"] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.5rem;
+  padding: 0 1.25rem;
+  border-bottom: 2px solid var(--dunkel);
+}
+
+nav[aria-label="Hauptnavigation"] a {
+  display: inline-block;
+  padding: 0.75rem 0 0.5rem;
+  color: var(--dunkel);
+  text-decoration: none;
+  border-bottom: 4px solid transparent;
+}
+
+nav[aria-label="Hauptnavigation"] a[aria-current="page"] {
+  border-bottom-color: var(--rot);
+}
+
 main {
   max-width: 48rem;
   margin: 0 auto;
@@ -184,6 +205,33 @@ dd {
 .fehler {
   border: 2px solid var(--rot);
   white-space: pre-wrap;
+}
+
+table {
+  width: 100%;
+  margin: 0 0 1rem;
+  border-collapse: collapse;
+}
+
+th,
+td {
+  padding: 0.5rem 0.75rem;
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+  border-bottom: 1px solid var(--dunkel);
+}
+
+th {
+  border-bottom-width: 2px;
+}
+
+iframe {
+  width: 100%;
+  min-height: 32rem;
+  border: 2px solid var(--dunkel);
+  border-radius: 0.5rem;
+  background: var(--hell);
 }
 
 details {

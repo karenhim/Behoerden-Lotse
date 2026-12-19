@@ -150,6 +150,23 @@ class Lotse:
         return make_ics(pred["deadline"], f"Frist: {pred['action']}",
                         f"{pred['sender']}\n{row['explanation_text']}")
 
+    def overview(self):
+        """Stored letters, newest first: what the authority overview shows (D-06, D-26).
+
+        Legacy corrections live only in `corrections` and never appear here (D-10).
+        """
+        rows = self.conn.execute(
+            "SELECT id, created_at, letter_type, pred_json, corrected_at FROM letter"
+            " WHERE consent_store = 1 ORDER BY created_at DESC, rowid DESC").fetchall()
+        letters = []
+        for row in rows:
+            pred = json.loads(row["pred_json"])
+            letters.append({"id": row["id"], "created_at": row["created_at"],
+                            "letter_type": row["letter_type"], "sender": pred.get("sender"),
+                            "deadline": pred.get("deadline"), "action": pred.get("action"),
+                            "corrected": row["corrected_at"] is not None})
+        return letters
+
     def pilot_stats(self):
         """Correction rate over letters with learning consent, plus cost and time averages."""
         one = lambda sql: self.conn.execute(sql).fetchone()[0]  # noqa: E731 (fixed queries)

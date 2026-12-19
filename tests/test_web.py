@@ -377,3 +377,120 @@ def test_result_fragment_escapes_letter_content(web, letter_file):
         assert status == 200 and headers["content-type"].startswith("text/html"), query
         assert "&lt;script&gt;alert(1)&lt;/script&gt;" in html, query
         assert "<script>alert" not in html, query
+
+
+# --- Plan 01-07, Aufgabe 1: Navigation mit drei Reitern und Behördenübersicht -----------------
+
+import re  # noqa: E402
+
+
+class _Nav(HTMLParser):
+    """Collects the links inside <nav aria-label="Hauptnavigation"> with their text."""
+
+    def __init__(self):
+        super().__init__()
+        self.links, self.navs = [], []
+        self._in_nav, self._link = False, None
+
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        if tag == "nav":
+            self._in_nav = True
+            self.navs.append(attrs)
+        elif tag == "a" and self._in_nav:
+            self._link = {**attrs, "text": ""}
+            self.links.append(self._link)
+
+    def handle_data(self, data):
+        if self._link is not None:
+            self._link["text"] += data
+
+    def handle_endtag(self, tag):
+        if tag == "nav":
+            self._in_nav = False
+        elif tag == "a":
+            self._link = None
+
+
+def nav_of(web, path):
+    status, _, body = web.request("GET", path)
+    assert status == 200
+    parsed = _Nav()
+    parsed.feed(body.decode("utf-8"))
+    return parsed
+
+
+def store_letter(web, letter_file, sender, store=True, deadline=None, name="brief.txt",
+                 learn=False):
+    """Upload one letter over HTTP; the first line is unique per sender (Pitfall 12)."""
+    text = f"Amt {sender} Posteingang Probe\nBitte Unterlagen senden.\n"
+    letter_file(text, {"sender": sender, "deadline": deadline, "action": "Unterlagen senden"},
+                name=name)
+    query = f"send=1&store={int(store)}&learn={int(learn)}"
+    status, _, body = web.request("POST", f"/api/letters?{query}", body=text.encode("utf-8"),
+                                  headers=LETTER_FILENAME)
+    assert status == 200
+    return body.decode("utf-8")
+
+
+def test_three_tabs_in_german(web):
+    expected = [("/", "Brief hochladen"), ("/uebersicht", "Behördenübersicht"),
+                ("/lernen", "Lern-Dashboard")]
+    for active, path in enumerate(["/", "/uebersicht"]):
+        nav = nav_of(web, path)
+        assert [n.get("aria-label") for n in nav.navs] == ["Hauptnavigation"]
+        assert [(a["href"], a["text"].strip()) for a in nav.links] == expected
+        current = [a["href"] for a in nav.links if a.get("aria-current") == "page"]
+        assert current == [expected[active][0]]
+        assert [a["href"] for a in nav.links if "aria-current" in a] == current
+
+
+def test_overview_empty_state(web):
+    status, headers, body = web.request("GET", "/uebersicht")
+    html = body.decode("utf-8")
+
+    assert status == 200 and headers["content-type"].startswith("text/html")
+    assert "Noch keine gespeicherten Briefe." in html
+    assert 'href="/"' in html and "<table" not in html
+
+
+def test_overview_lists_only_stored_letters(web, letter_file):
+    store_letter(web, letter_file, "Amt Gespeichert", store=True, deadline="2027-01-15")
+    store_letter(web, letter_file, "Amt Geheim", store=False)
+    web.lotse.memory.add(source_id="legacy-x", letter_type="other", masked_text="ALTBESTAND-MARKER",
+                         field="sender", wrong="a", right="ALTBESTAND-MARKER", origin="legacy")
+
+    html = web.request("GET", "/uebersicht")[2].decode("utf-8")
+
+    assert "Amt Gespeichert" in html and "2027-01-15" in html
+    assert "Amt Geheim" not in html
+    assert "ALTBESTAND-MARKER" not in html
+    assert "Noch keine gespeicherten Briefe." not in html
+    for head in ("Datum", "Absender", "Brieftyp", "Frist", "Zu tun", "Korrigiert"):
+        assert f"<th>{head}</th>" in html
+
+
+def test_overview_escapes_letter_content(web, letter_file):
+    store_letter(web, letter_file, "<script>alert(1)</script>", store=True)
+
+    html = web.request("GET", "/uebersicht")[2].decode("utf-8")
+
+    assert "&lt;script&gt;alert(1)&lt;/script&gt;" in html
+    assert "<script>alert(1)" not in html
+
+
+def test_core_overview_without_server(lotse, letter_file):
+    ids = {}
+    for sender, store in (("Amt Eins", True), ("Amt Zwei", True), ("Amt Drei", False)):
+        text = f"Amt {sender} Kernprobe Posteingang\nBitte Unterlagen senden.\n"
+        path = letter_file(text, {"sender": sender, "deadline": "2027-02-01",
+                                  "action": "Unterlagen senden"}, name=f"{sender}.txt")
+        ids[sender] = lotse.start_letter(path, send=True, store=store)["id"]
+
+    rows = lotse.overview()
+
+    assert [r["sender"] for r in rows] == ["Amt Zwei", "Amt Eins"]
+    assert set(rows[0]) == {"id", "created_at", "letter_type", "sender", "deadline", "action",
+                            "corrected"}
+    assert rows[0]["deadline"] == "2027-02-01" and rows[0]["corrected"] is False
+    assert rows[0]["id"] == ids["Amt Zwei"]

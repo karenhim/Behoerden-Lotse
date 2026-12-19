@@ -123,7 +123,10 @@ class Handler(BaseHTTPRequestHandler):
         path = unquote(urlsplit(self.path).path)
         if path == "/":
             samples = sorted(p.stem for p in SAMPLES_DIR.glob("*.txt"))
-            return self._html(render("upload.html", samples=samples))
+            return self._html(render("upload.html", samples=samples, active="upload"))
+        if path == "/uebersicht":
+            return self._html(render("overview.html", letters=STATE["lotse"].overview(),
+                                     active="overview"))
         if path.startswith("/static/"):
             return self._static(path[len("/static/"):])
         self._json({"error": "Nicht gefunden"}, 404)

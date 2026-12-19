@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}Behördenübersicht · Behörden-Lotse{% endblock %}
+{% block content %}
+    <h1>Behördenübersicht</h1>
+    <p>Hier stehen deine gespeicherten Briefe. Die Ordnung nach Behörde und Vorgang kommt später.</p>
+{% if not letters %}
+    <p class="hinweis">Noch keine gespeicherten Briefe.</p>
+    <p><a href="/">Brief hochladen</a></p>
+{% else %}
+    <table>
+      <thead>
+        <tr>
+          <th>Datum</th>
+          <th>Absender</th>
+          <th>Brieftyp</th>
+          <th>Frist</th>
+          <th>Zu tun</th>
+          <th>Korrigiert</th>
+        </tr>
+      </thead>
+      <tbody>
+{% for letter in letters %}
+        <tr>
+          <td>{{ letter.created_at }}</td>
+          <td>{{ letter.sender }}</td>
+          <td>{{ letter.letter_type }}</td>
+          <td>{% if letter.deadline %}{{ letter.deadline }}{% else %}keine Frist gefunden{% endif %}</td>
+          <td>{{ letter.action }}</td>
+          <td>{% if letter.corrected %}ja{% else %}nein{% endif %}</td>
+        </tr>
+{% endfor %}
+      </tbody>
+    </table>
+{% endif %}
+{% endblock %}

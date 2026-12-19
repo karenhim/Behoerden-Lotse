@@ -11,6 +11,11 @@
     <p class="marke">Behörden-Lotse</p>
     <p class="untertitel">Behördenbriefe verstehen</p>
   </header>
+  <nav aria-label="Hauptnavigation">
+    <a href="/"{% if active == "upload" %} aria-current="page"{% endif %}>Brief hochladen</a>
+    <a href="/uebersicht"{% if active == "overview" %} aria-current="page"{% endif %}>Behördenübersicht</a>
+    <a href="/lernen"{% if active == "learn" %} aria-current="page"{% endif %}>Lern-Dashboard</a>
+  </nav>
   <main id="inhalt">
 {% block content %}{% endblock %}
   </main>
