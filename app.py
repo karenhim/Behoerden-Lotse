@@ -24,6 +24,9 @@ import core
 
 HERE = Path(__file__).parent
 TEMPLATES = HERE / "web" / "templates"
+STATIC = HERE / "web" / "static"
+STATIC_TYPES = {".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8",
+                ".woff2": "font/woff2", ".txt": "text/plain; charset=utf-8"}
 ALLOWED = {".txt", ".pdf", ".jpg", ".jpeg", ".png", ".webp"}
 MAX_UPLOAD_BYTES = 15 * 1024 * 1024
 SECURITY_HEADERS = {
@@ -72,7 +75,24 @@ class Handler(BaseHTTPRequestHandler):
         return self.rfile.read(length)
 
     def do_GET(self):
-        self._json({"error": "Nicht gefunden"}, 404)  # Startseite folgt in Plan 01-05
+        path = unquote(urlsplit(self.path).path)
+        if path.startswith("/static/"):
+            return self._static(path[len("/static/"):])
+        self._json({"error": "Nicht gefunden"}, 404)
+
+    def _static(self, rel):
+        """Serve a file from web/static: only inside STATIC and only for known suffixes."""
+        rel = rel.replace("\\", "/")  # a backslash is a separator on Windows
+        try:
+            target = (STATIC / rel).resolve()
+            inside = target.is_relative_to(STATIC.resolve())
+            ctype = STATIC_TYPES.get(target.suffix.lower())
+            if not (inside and ctype and target.is_file()):
+                return self._json({"error": "Nicht gefunden"}, 404)
+            data = target.read_bytes()
+        except (OSError, ValueError):  # e.g. NUL byte or invalid name in the path
+            return self._json({"error": "Nicht gefunden"}, 404)
+        self._send(200, data, ctype, {"Cache-Control": "no-cache"})
 
     def do_POST(self):
         try:
