@@ -14,7 +14,7 @@ Grundlage: PROJECT.md, `.planning/research/` (STACK, FEATURES, ARCHITECTURE, PIT
 - [x] **FUND-03**: Das Schema wird über nummerierte Migrationen (`PRAGMA user_version`) angelegt; ein einmaliges Import-Skript übernimmt den vorhandenen Bestand aus `memory.db`.
 - [x] **FUND-04**: Ein Speichervorgang schreibt in genau einer Transaktion; es gibt keinen Zustand, in dem nur ein Teil gespeichert ist (dokumentierte Ausnahme: die Kostenzeile in `usage` bleibt nach einem gescheiterten Speichern stehen, weil die Kosten angefallen sind, D-28).
 - [x] **FUND-05**: Die HTML-Seiten liegen als Vorlagen außerhalb von `app.py` und escapen jeden Brief- und Quelleninhalt automatisch.
-- [ ] **FUND-06**: Die Studierende sieht eine deutsche Oberfläche mit drei Reitern: Brief hochladen, Behördenübersicht, Lern-Dashboard.
+- [x] **FUND-06**: Die Studierende sieht eine deutsche Oberfläche mit drei Reitern: Brief hochladen, Behördenübersicht, Lern-Dashboard.
 - [x] **FUND-07**: Web-App und spätere Zugänge (CLI, MCP) rufen dieselben Funktionen eines gemeinsamen Kerns auf; die Web-Schicht enthält keine Fachlogik.
 
 ### Datenschutz und Einwilligung (DATA)
@@ -114,7 +114,7 @@ Welche Phase welche Anforderung abdeckt. Spaltenköpfe und Statuswörter bleiben
 | FUND-03 | Phase 1 | Complete |
 | FUND-04 | Phase 1 | Complete |
 | FUND-05 | Phase 1 | Complete |
-| FUND-06 | Phase 1 | Pending |
+| FUND-06 | Phase 1 | Complete |
 | FUND-07 | Phase 1 | Complete |
 | DATA-01 | Phase 1 | Complete |
 | DATA-02 | Phase 1 | Complete |
