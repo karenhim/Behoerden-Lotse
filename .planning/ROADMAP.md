@@ -34,7 +34,7 @@ Decimal phases appear between their surrounding integers in numeric order.
   3. Alle Daten (Brief-Ergebnisse, Korrektur-Gedächtnis) liegen in einer SQLite-Datei (`data/lotse.db`); es entstehen keine Ergebnis-JSON- oder JSONL-Dateien der App mehr (Ausnahme: Evaluationswerkzeug, D-25); der Bestand aus `memory.db` ist importiert (ein zweiter Import-Lauf ändert nichts), und ein Speichervorgang, der mittendrin scheitert, hinterlässt keinen halb gespeicherten Zustand (Ausnahme: die Kostenzeile bleibt, D-28).
   4. Beim Hochladen entscheidet die Studierende getrennt über Senden an den Modellanbieter, Speichern des geschwärzten Texts und Nutzung zum Lernen: Lehnt sie das Senden ab, geht nichts an den Modellanbieter; lehnt sie das Speichern ab, bleibt kein Brieftext in der Datenbank; lehnt sie die Lernnutzung ab, entsteht weder Korrektur noch Lernereignis (Regressionstest zum Einwilligungs-Fehler). In der Datenbank steht nie ein Foto oder ungeschwärzter Text.
   5. Eine Fachfunktion des Kerns (zum Beispiel einen Brief analysieren und speichern) lässt sich ohne Webserver aus einem Skript oder Test aufrufen und liefert dasselbe Ergebnis wie die Web-App; `app.py` enthält nur Routen und Seitenaufbau, kein SQL und keine Fachlogik.
-**Plans:** 4/9 plans executed
+**Plans:** 5/9 plans executed
 
 Plans:
 **Wave 1**
@@ -46,7 +46,7 @@ Plans:
 **Wave 3** *(blocked on Wave 2 completion)*
 - [x] 01-03-PLAN.md — Einwilligung durchsetzen und belegen, Korrektur nur mit Lern-Einwilligung, keine Ergebnisdateien, Korrekturquote im Kern (Welle 3)
 - [x] 01-05-PLAN.md — Startseite und Gestaltung wie die Präsentation, statische Dateien sicher ausliefern (Welle 3)
-- [ ] 01-08-PLAN.md — Architekturwächter: Routenschicht, Transaktionen und Briefdaten nur über den Kern, Bindung, Escaping (Welle 3)
+- [x] 01-08-PLAN.md — Architekturwächter: Routenschicht, Transaktionen und Briefdaten nur über den Kern, Bindung, Escaping (Welle 3)
 
 **Wave 4** *(blocked on Wave 3 completion)*
 - [ ] 01-04-PLAN.md — Datenbankschicht absichern, Altbestand aus memory.db idempotent importieren, Kostenprotokoll in lotse.db (Welle 4)
@@ -134,7 +134,7 @@ Statuswörter bleiben englisch, damit die GSD-Werkzeuge die Tabelle fortschreibe
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Fundament | 4/9 | In Progress | - |
+| 1. Fundament | 5/9 | In Progress | - |
 | 2. Brief, Behörde, Ziel und Karte | 0/0 | Not started | - |
 | 3. Quellenabruf, Freigabe und Meilenstein-Vorschlag | 0/0 | Not started | - |
 | 4. Lern-Dashboard und Belege | 0/0 | Not started | - |
