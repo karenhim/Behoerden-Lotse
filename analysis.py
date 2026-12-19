@@ -4,7 +4,7 @@
     python analysis.py --pilot             # correction rate over real uses (data/lotse.db)
 
 Writes analysis/<tag>.json. Prints a budget warning when the last 7 days of
-API usage (data/usage.jsonl) cost more than weekly_budget_eur.
+API usage (table usage in data/lotse.db) cost more than weekly_budget_eur.
 """
 import argparse
 import json
@@ -13,9 +13,9 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 import core
+import db
 from config import CONFIG
 from extractor import FIELDS
-from llm import USAGE_PATH
 from sweep import load_traces, summarize, tag_for
 
 HERE = Path(__file__).parent
@@ -41,21 +41,23 @@ def by_letter_type(traces):
     return {lt: summarize(ts) for lt, ts in sorted(groups.items())}
 
 
-def weekly_cost(now=None):
-    if not USAGE_PATH.exists():
-        return 0.0
-    since = (now or datetime.now()) - timedelta(days=7)
-    total = 0.0
-    for line in USAGE_PATH.read_text(encoding="utf-8").splitlines():
-        if line.strip():
-            rec = json.loads(line)
-            if datetime.fromisoformat(rec["ts"]) >= since:
-                total += rec["cost_eur"]
+def weekly_cost(conn=None, now=None):
+    """Cost of the last 7 days from the table usage (read only, no letter data, D-24)."""
+    own = conn is None
+    if own:
+        conn = db.connect()
+    try:
+        since = ((now or datetime.now()) - timedelta(days=7)).strftime("%Y-%m-%dT%H:%M:%S")
+        total = conn.execute("SELECT COALESCE(SUM(cost_eur), 0) FROM usage WHERE ts >= ?",
+                             (since,)).fetchone()[0]
+    finally:
+        if own:
+            conn.close()
     return round(total, 4)
 
 
-def budget_warning():
-    spent, budget = weekly_cost(), CONFIG["weekly_budget_eur"]
+def budget_warning(conn=None):
+    spent, budget = weekly_cost(conn), CONFIG["weekly_budget_eur"]
     if spent > budget:
         return f"BUDGET ALERT: EUR {spent:.2f} spent in the last 7 days (budget EUR {budget:.2f})"
     return f"Last 7 days: EUR {spent:.4f} of EUR {budget:.2f} weekly budget"

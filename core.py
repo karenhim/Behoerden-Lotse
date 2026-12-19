@@ -48,10 +48,30 @@ def normalize_consent(send=False, store=False, learn=False):
     return {"send": True, "store": bool(store), "learn": bool(store) and bool(learn)}
 
 
+def _insert_usage(conn, record):
+    conn.execute(
+        "INSERT INTO usage (ts, purpose, model, input_tokens, output_tokens, cost_eur)"
+        " VALUES (?, ?, ?, ?, ?, ?)",
+        (record["ts"], record["purpose"], record["model"], record["input_tokens"],
+         record["output_tokens"], record["cost_eur"]))
+
+
+def record_usage(record, path=None):
+    """One cost row in its own short transaction, for callers without a Lotse (D-24)."""
+    conn = db.connect(path or db.DB_PATH)  # resolved at call time, tests redirect DB_PATH
+    try:
+        with db.tx(conn):
+            _insert_usage(conn, record)
+    finally:
+        conn.close()
+
+
 class Lotse:
     def __init__(self, conn, llm, harness_version="v0"):
         self.conn = conn
         self.llm = llm
+        if hasattr(llm, "on_usage"):  # a real llm.LLM: costs go into the same file as the letters
+            llm.on_usage = self.record_usage
         self.harness_version = harness_version
         self.memory = Memory(conn)
 
@@ -188,6 +208,11 @@ class Lotse:
             inserted = self.memory.count() - before
         return {"read": len(rows), "inserted": inserted, "skipped": len(rows) - inserted,
                 "dry_run": False}
+
+    def record_usage(self, record):
+        """Cost row after a model reply, in its own short transaction (D-24, D-28)."""
+        with db.tx(self.conn):
+            _insert_usage(self.conn, record)
 
     def close(self):
         self.conn.close()

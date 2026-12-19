@@ -262,7 +262,7 @@ so **commit it**: it's the history for the progress presentations.
 - Hard cap per extraction prompt (`token_cap_per_letter`, default 4000). If the prompt is too
   long, retrieved examples are dropped first. The letter itself is never cut: a prompt still
   over the cap is flagged `over_cap`.
-- Every request is logged with tokens and € in `data/usage.jsonl`. `analysis.py` warns when the
+- Every request is logged with tokens and € in the table `usage` of `data/lotse.db`. `analysis.py` warns when the
   last 7 days cost more than `weekly_budget_eur`.
 
 To change a setting, copy `config.example.yaml` to `config.yaml` and edit only the keys you

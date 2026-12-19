@@ -58,11 +58,11 @@ def fake_llm_cls():
 @pytest.fixture
 def isolated(tmp_path, monkeypatch):
     """Redirect every file the code writes into tmp_path."""
-    import harness, llm, reflection, sweep
+    import db, harness, reflection, sweep
     monkeypatch.setattr(harness, "HARNESS_DIR", tmp_path / "harnesses")
     monkeypatch.setattr(sweep, "RUNS_PATH", tmp_path / "runs" / "runs.jsonl")
     monkeypatch.setattr(reflection, "RULES_DIR", tmp_path / "rules")
-    monkeypatch.setattr(llm, "USAGE_PATH", tmp_path / "usage.jsonl")
+    monkeypatch.setattr(db, "DB_PATH", tmp_path / "lotse.db")
     return tmp_path
 
 
