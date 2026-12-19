@@ -26,14 +26,15 @@ RESULTS_DIR = DATA_DIR / "results"
 ICS_DIR = DATA_DIR / "ics"
 
 
-def process(path, harness, llm, memory, language=None):
+def analyze(path, harness, llm, memory, language=None):
+    """Read -> mask -> extract -> explain. Pure: no files written, no database writes."""
     started = time.time()
     masked = mask(read_letter(path, llm))
     pred, info = extract(masked, harness, llm, memory)
     explanation, explain_usage = explain(masked, pred, llm, language)
     usage = info["usage"] + [explain_usage]
 
-    result = {
+    return {
         "id": uuid.uuid4().hex[:10],
         "created_at": time.strftime("%Y-%m-%dT%H:%M:%S"),
         "harness_version": harness.version,
@@ -44,12 +45,18 @@ def process(path, harness, llm, memory, language=None):
         "examples_used": info["examples"],
         "over_token_cap": info["over_cap"],
         "masked_text": masked,
-        "corrected": False,
         "tokens": sum(u["input_tokens"] + u["output_tokens"] for u in usage),
         "cost_eur": round(sum(u["cost_eur"] for u in usage), 6),
         "seconds": round(time.time() - started, 1),
-        "ics": None,
     }
+
+
+def process(path, harness, llm, memory, language=None):
+    """CLI path only (python pipeline.py); removed in plan 01-03."""
+    result = analyze(path, harness, llm, memory, language)
+    result["corrected"] = False
+    result["ics"] = None
+    pred, explanation = result["prediction"], result["explanation"]
     if pred["deadline"]:
         ICS_DIR.mkdir(parents=True, exist_ok=True)
         ics_path = ICS_DIR / f"{result['id']}.ics"

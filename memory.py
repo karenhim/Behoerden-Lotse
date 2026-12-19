@@ -1,6 +1,6 @@
 """Correction memory: every consented user correction, searchable by similarity.
 
-Stored in SQLite (data/memory.db). Similarity is TF-IDF over character
+Stored in SQLite (data/lotse.db, the same file as the core). Similarity is TF-IDF over character
 n-grams, which runs instantly on a laptop and is good enough to find "another
 Finanzamt letter about missing receipts". To swap in real embeddings or
 pgvector later, replace `_rank` and keep the public methods.
@@ -11,40 +11,33 @@ inflated by the memory simply handing back the answer.
 """
 import sqlite3
 import time
-from pathlib import Path
 
-from config import DATA_DIR
-
-DEFAULT_PATH = DATA_DIR / "memory.db"
-
-SCHEMA = """CREATE TABLE IF NOT EXISTS corrections (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    source_id TEXT,
-    letter_type TEXT,
-    masked_text TEXT NOT NULL,
-    field TEXT NOT NULL,
-    wrong TEXT,
-    right TEXT,
-    created_at TEXT NOT NULL
-)"""
+import db
 
 
 class Memory:
-    def __init__(self, path=DEFAULT_PATH):
-        path = Path(path)
-        path.parent.mkdir(parents=True, exist_ok=True)
-        self.db = sqlite3.connect(path)
-        self.db.row_factory = sqlite3.Row
-        self.db.execute(SCHEMA)
+    """Shares the core's connection (and file) or opens its own via db.connect."""
 
-    def add(self, *, source_id, letter_type, masked_text, field, wrong, right):
+    def __init__(self, path_or_conn=None):
+        if isinstance(path_or_conn, sqlite3.Connection):
+            self.db, self._owns = path_or_conn, False
+        else:
+            self.db, self._owns = db.connect(path_or_conn), True
+
+    def add(self, *, source_id, letter_type, masked_text, field, wrong, right,
+            letter_id=None, origin="user"):
         self.db.execute(
             "INSERT INTO corrections (source_id, letter_type, masked_text, field, wrong, right,"
-            " created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            " created_at, origin, letter_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
+            " ON CONFLICT(source_id, field) DO UPDATE SET wrong=excluded.wrong,"
+            " right=excluded.right",
             (source_id, letter_type, masked_text, field,
              None if wrong is None else str(wrong), None if right is None else str(right),
-             time.strftime("%Y-%m-%dT%H:%M:%S")))
-        self.db.commit()
+             time.strftime("%Y-%m-%dT%H:%M:%S"), origin, letter_id))
+
+    def close(self):
+        if self._owns:
+            self.db.close()
 
     def all(self):
         return [dict(r) for r in self.db.execute("SELECT * FROM corrections ORDER BY id")]

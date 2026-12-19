@@ -1,0 +1,20 @@
+<section class="result">
+  <h2>Ergebnis</h2>
+  <dl>
+    <dt>Absender</dt>
+    <dd>{{ prediction.sender }}</dd>
+    <dt>Frist</dt>
+    <dd>{% if prediction.deadline %}{{ prediction.deadline }}{% else %}keine Frist gefunden{% endif %}</dd>
+    <dt>Zu tun</dt>
+    <dd>{{ prediction.action }}</dd>
+    <dt>Brieftyp</dt>
+    <dd>{{ letter_type }}</dd>
+  </dl>
+  <p class="explanation">{{ explanation.text }}</p>
+  <p class="ai-label"><strong>{{ explanation.label }}</strong></p>
+  <p class="saved-note">{% if saved %}Gespeichert (geschwärzt).{% else %}Nicht gespeichert: Das Ergebnis wird nur angezeigt.{% endif %}</p>
+  <details>
+    <summary>Was die KI gesehen hat (persönliche Daten geschwärzt)</summary>
+    <pre>{{ masked_text }}</pre>
+  </details>
+</section>

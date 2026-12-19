@@ -64,3 +64,53 @@ def isolated(tmp_path, monkeypatch):
     monkeypatch.setattr(reflection, "RULES_DIR", tmp_path / "rules")
     monkeypatch.setattr(llm, "USAGE_PATH", tmp_path / "usage.jsonl")
     return tmp_path
+
+
+class WebClient:
+    """Tiny HTTP client for the test server; headers come back lower-cased."""
+
+    def __init__(self, port, lotse):
+        self.port = port
+        self.lotse = lotse
+
+    def request(self, method, path, body=None, headers=None, lotse_header=True):
+        import http.client
+        sent = dict(headers or {})
+        if lotse_header:
+            sent["X-Lotse"] = "1"
+        conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=30)
+        try:
+            conn.request(method, path, body=body, headers=sent)
+            resp = conn.getresponse()
+            data = resp.read()
+            return resp.status, {k.lower(): v for k, v in resp.getheaders()}, data
+        finally:
+            conn.close()
+
+
+@pytest.fixture
+def lotse(tmp_path):
+    """core.Lotse on a throwaway lotse.db with the fake model (closed afterwards: Windows)."""
+    import core
+    from sweep import load_gold
+    instance = core.Lotse.open(tmp_path / "lotse.db", FakeLLM(load_gold()))
+    yield instance
+    instance.close()
+
+
+@pytest.fixture
+def web(lotse):
+    """The real HTTP handler on 127.0.0.1:<free port>, served from a background thread."""
+    import threading
+    from http.server import HTTPServer
+
+    import app
+    old_lotse = app.STATE["lotse"]
+    app.STATE["lotse"] = lotse
+    server = HTTPServer(("127.0.0.1", 0), app.Handler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    yield WebClient(server.server_address[1], lotse)
+    server.shutdown()
+    server.server_close()
+    app.STATE["lotse"] = old_lotse
