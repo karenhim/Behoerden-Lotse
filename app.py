@@ -28,6 +28,8 @@ TEMPLATES = HERE / "web" / "templates"
 STATIC = HERE / "web" / "static"
 STATIC_TYPES = {".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8",
                 ".woff2": "font/woff2", ".txt": "text/plain; charset=utf-8"}
+SAMPLES_DIR = HERE / "gold" / "samples"
+MAX_CORRECTION_BYTES = 10_000
 ALLOWED = {".txt", ".pdf", ".jpg", ".jpeg", ".png", ".webp"}
 MAX_UPLOAD_BYTES = 15 * 1024 * 1024
 LETTER_ID = re.compile(r"^[0-9a-f]{10}$")
@@ -90,8 +92,10 @@ class Handler(BaseHTTPRequestHandler):
             return False
         return True
 
-    def _body(self):
+    def _body(self, limit=None):
         """The request body, or None after answering 411/400/413 (body not read in those cases)."""
+        upload = limit is None  # an upload (letter file) or a small JSON request
+        limit = MAX_UPLOAD_BYTES if upload else limit
         raw = self.headers.get("Content-Length")
         if raw is None:
             self._json({"error": "Content-Length fehlt."}, 411)
@@ -103,11 +107,13 @@ class Handler(BaseHTTPRequestHandler):
         if length < 0:
             self._json({"error": "Content-Length ist keine gültige Zahl."}, 400)
             return None
-        if length > MAX_UPLOAD_BYTES:
-            self._json({"error": "Datei zu groß (höchstens 15 MB)."}, 413)
+        if length > limit:
+            too_big = "Datei zu groß (höchstens 15 MB)." if upload else "Anfrage zu groß."
+            self._json({"error": too_big}, 413)
             return None
         if length == 0:
-            self._json({"error": "Leere Datei: bitte einen Brief auswählen."}, 400)
+            self._json({"error": "Leere Datei: bitte einen Brief auswählen."
+                        if upload else "Leere Anfrage."}, 400)
             return None
         return self.rfile.read(length)
 
@@ -116,7 +122,8 @@ class Handler(BaseHTTPRequestHandler):
             return
         path = unquote(urlsplit(self.path).path)
         if path == "/":
-            return self._html(render("upload.html"))
+            samples = sorted(p.stem for p in SAMPLES_DIR.glob("*.txt"))
+            return self._html(render("upload.html", samples=samples))
         if path.startswith("/static/"):
             return self._static(path[len("/static/"):])
         self._json({"error": "Nicht gefunden"}, 404)
@@ -139,9 +146,15 @@ class Handler(BaseHTTPRequestHandler):
         if not self._guard(is_post=True):
             return
         try:
-            if urlsplit(self.path).path == "/api/letters":
+            path = urlsplit(self.path).path
+            if path == "/api/letters":
                 return self._create_letter()
+            parts = path.strip("/").split("/")
+            if len(parts) == 4 and parts[:2] == ["api", "letters"] and parts[3] == "korrektur":
+                return self._correct_letter(parts[2])
             self._json({"error": "Nicht gefunden"}, 404)
+        except core.NotFound as exc:
+            self._json({"error": exc.message or "Nicht gefunden"}, 404)
         except core.CoreError as exc:
             self._json({"error": exc.message or str(exc)}, 400)
         except Exception as exc:  # show the real error instead of a hung spinner
@@ -160,6 +173,18 @@ class Handler(BaseHTTPRequestHandler):
         consent = core.normalize_consent(send=flag("send"), store=flag("store"),
                                          learn=flag("learn"))
 
+        sample = self.headers.get("X-Sample")
+        if sample is not None:  # a bundled sample letter: no body, no temp file
+            path = SAMPLES_DIR / Path(unquote(sample)).name
+            try:
+                found = path.suffix == ".txt" and path.is_file()
+            except (OSError, ValueError):
+                found = False
+            if not found:
+                return self._json({"error": "Beispielbrief nicht gefunden."}, 404)
+            result = STATE["lotse"].start_letter(path, **consent, lang=lang)
+            return self._html(render("_result.html", **result))
+
         name = unquote(self.headers.get("X-Filename", "upload.txt"))
         suffix = Path(name).suffix.lower()
         if suffix not in ALLOWED:
@@ -175,6 +200,23 @@ class Handler(BaseHTTPRequestHandler):
         finally:
             os.unlink(tmp)  # the original letter is never kept
         self._html(render("_result.html", **result))
+
+    def _correct_letter(self, letter_id):
+        if not LETTER_ID.match(letter_id):
+            return self._json({"error": "Nicht gefunden"}, 404)
+        raw = self._body(limit=MAX_CORRECTION_BYTES)
+        if raw is None:
+            return
+        try:
+            payload = json.loads(raw)
+            field, value = payload["field"], payload["value"]
+        except (ValueError, KeyError, TypeError):
+            return self._json({"error": "Ungültige Anfrage."}, 400)
+        if not isinstance(field, str) or not isinstance(value, str):
+            return self._json({"error": "Ungültige Anfrage."}, 400)
+        result = STATE["lotse"].correct_letter(letter_id, field, value)
+        self._json({"ok": True, "message": "Gespeichert im Korrektur-Gedächtnis.",
+                    "right": result["right"]})
 
 
 def main():

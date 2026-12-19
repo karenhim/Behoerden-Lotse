@@ -202,3 +202,178 @@ def test_security_headers_on_every_response(web, monkeypatch):
     for _, headers, _ in responses:
         assert headers["content-security-policy"] == "default-src 'self'"
         assert headers["x-content-type-options"] == "nosniff"
+
+
+# --- Plan 01-06, Aufgabe 2: Einwilligungsdialog, Kamera, Sprachwahl und Korrektur ------------
+
+from html.parser import HTMLParser  # noqa: E402
+
+
+class _Inputs(HTMLParser):
+    """Collects every <input>, <select> and <option> of a page with its attributes."""
+
+    def __init__(self):
+        super().__init__()
+        self.inputs, self.selects, self.options = [], [], []
+        self._select = None
+
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        if tag == "input":
+            self.inputs.append(attrs)
+        elif tag == "select":
+            self._select = attrs.get("name") or attrs.get("id")
+            self.selects.append(attrs)
+        elif tag == "option":
+            self.options.append((self._select, attrs))
+
+    def handle_endtag(self, tag):
+        if tag == "select":
+            self._select = None
+
+
+def start_page(web):
+    status, _, body = web.request("GET", "/")
+    assert status == 200
+    html = body.decode("utf-8")
+    parsed = _Inputs()
+    parsed.feed(html)
+    return html, parsed
+
+
+def letter_id(web):
+    return web.lotse.conn.execute("SELECT id FROM letter").fetchone()["id"]
+
+
+def correct(web, lid, payload, **kw):
+    return web.request("POST", f"/api/letters/{lid}/korrektur", body=json.dumps(payload).encode(),
+                       headers={"Content-Type": "application/json"}, **kw)
+
+
+def test_consent_checkboxes_start_unticked(web):
+    _, page = start_page(web)
+    boxes = {i["name"]: i for i in page.inputs if i.get("type") == "checkbox"}
+
+    assert set(boxes) == {"send", "store", "learn"}
+    assert all("checked" not in box for box in boxes.values())
+    assert "disabled" in boxes["learn"]
+    assert "disabled" not in boxes["send"] and "disabled" not in boxes["store"]
+
+
+def test_send_notice_visible(web):
+    html, _ = start_page(web)
+    assert "Ohne Senden kann der Lotse den Brief nicht lesen." in html
+
+
+def test_camera_and_file_inputs(web):
+    html, page = start_page(web)
+    by_id = {i["id"]: i for i in page.inputs if "id" in i}
+
+    assert "Foto aufnehmen" in html and "Datei wählen" in html
+    assert by_id["foto"]["accept"] == "image/*" and by_id["foto"]["capture"] == "environment"
+    assert by_id["datei"]["accept"] == "image/*,application/pdf"
+    assert "capture" not in by_id["datei"]
+
+
+def test_language_choice(web):
+    html, page = start_page(web)
+    assert '<select name="lang"' in html
+    langs = {a["value"]: a for sel, a in page.options if sel == "lang"}
+    assert set(langs) == {"de", "en"} and "selected" in langs["de"] and "selected" not in langs["en"]
+
+    import explainer
+    status, _, body = post_letter(web, query="send=1&store=1&lang=en")
+    assert status == 200
+    assert explainer.AI_LABEL["en"] in body.decode("utf-8")
+
+
+def test_sample_letter_by_header(web):
+    status, headers, body = web.request(
+        "POST", "/api/letters?send=1&store=1", body=b"", headers={"X-Sample": "finanzamt_01.txt"})
+    assert status == 200 and headers["content-type"].startswith("text/html")
+    assert "Finanzamt Berlin-Mitte" in body.decode("utf-8")
+
+    for bad in ("../config.py", "..%2Fconfig.txt", "fehlt.txt", "finanzamt_01.pdf"):
+        status, _, body = web.request("POST", "/api/letters?send=1&store=1", body=b"",
+                                      headers={"X-Sample": bad})
+        assert status == 404, bad
+        assert json.loads(body)["error"] == "Beispielbrief nicht gefunden."
+    assert letter_count(web) == 1
+
+    html, page = start_page(web)
+    assert ("beispiel", {"value": "finanzamt_01.txt"}) in page.options
+    assert '<option value="finanzamt_01.txt">finanzamt_01</option>' in html
+
+
+def test_sample_with_refused_send_is_checked_first(web):
+    status, _, body = web.request("POST", "/api/letters?store=1", body=b"",
+                                  headers={"X-Sample": "fehlt.txt"})
+    assert status == 400
+    assert json.loads(body)["error"] == core.SEND_REQUIRED_MESSAGE
+
+
+def test_learn_without_store_via_web(web):
+    assert post_letter(web, query="send=1&learn=1")[0] == 200
+    row = web.lotse.conn.execute("SELECT consent_store, consent_learn FROM letter").fetchone()
+    assert (row["consent_store"], row["consent_learn"]) == (0, 0)
+
+
+def test_correction_form_only_with_learning_consent(web):
+    _, _, with_learn = post_letter(web, query="send=1&store=1&learn=1")
+    _, _, without = post_letter(web, query="send=1&store=1&learn=0")
+
+    assert 'class="korrektur"' in with_learn.decode("utf-8")
+    assert 'class="korrektur"' not in without.decode("utf-8")
+    assert "nur mit Einwilligung zum Lernen" in without.decode("utf-8")
+
+
+def test_correction_route(web):
+    count_rows = lambda: web.lotse.conn.execute(  # noqa: E731
+        "SELECT COUNT(*) FROM corrections").fetchone()[0]
+    post_letter(web, query="send=1&store=1&learn=1")
+    lid = letter_id(web)
+
+    status, _, body = correct(web, lid, {"field": "deadline", "value": "15.01.2027"})
+    assert status == 200
+    assert json.loads(body)["right"] == "2027-01-15" and json.loads(body)["ok"] is True
+    assert count_rows() == 1
+
+    assert correct(web, lid, {"field": "deadline", "value": "x"}, lotse_header=False)[0] == 403
+    assert correct(web, "zzzz", {"field": "deadline", "value": "x"})[0] == 404
+    assert correct(web, "0123456789", {"field": "deadline", "value": "x"})[0] == 404
+    assert web.request("POST", f"/api/letters/{lid}/korrektur", body=b"{kaputt",
+                       headers={"Content-Type": "application/json"})[0] == 400
+    assert count_rows() == 1
+
+
+def test_correction_route_refuses_without_learning_consent(web):
+    post_letter(web, query="send=1&store=1&learn=0")
+    status, _, body = correct(web, letter_id(web), {"field": "deadline", "value": "15.01.2027"})
+
+    assert status == 400
+    assert json.loads(body)["error"] == core.LEARN_REQUIRED_MESSAGE
+    assert web.lotse.conn.execute("SELECT COUNT(*) FROM corrections").fetchone()[0] == 0
+
+
+def test_app_js_wires_consent(web):
+    status, headers, body = web.request("GET", "/static/app.js")
+    js = body.decode("utf-8")
+
+    assert status == 200 and headers["content-type"].startswith("text/javascript")
+    assert "X-Lotse" in js and "disabled" in js and "textContent" in js
+    html, _ = start_page(web)
+    assert '<script src="/static/app.js" defer>' in html
+
+
+def test_result_fragment_escapes_letter_content(web, letter_file):
+    text = "Testamt Skriptprobe Abteilung Escape\nBitte Unterlagen senden.\n"
+    gold = {"sender": "<script>alert(1)</script>", "deadline": None, "action": "Unterlagen senden"}
+    letter_file(text, gold)
+
+    for query in ("send=1&store=1&learn=1", "send=1"):
+        status, headers, body = web.request(
+            "POST", f"/api/letters?{query}", body=text.encode("utf-8"), headers=LETTER_FILENAME)
+        html = body.decode("utf-8")
+        assert status == 200 and headers["content-type"].startswith("text/html"), query
+        assert "&lt;script&gt;alert(1)&lt;/script&gt;" in html, query
+        assert "<script>alert" not in html, query

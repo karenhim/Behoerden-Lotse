@@ -3,5 +3,39 @@
 {% block content %}
     <h1>Brief hochladen</h1>
     <p>Lade einen Behördenbrief hoch. Der Lotse schwärzt persönliche Daten, bevor etwas gespeichert wird.</p>
+    <noscript><p class="fehler">Bitte JavaScript aktivieren, um einen Brief hochzuladen.</p></noscript>
+    <form id="brief-form">
+      <fieldset>
+        <legend>Deine Einwilligung</legend>
+        <label><input type="checkbox" name="send" value="1"> Brief an den KI-Anbieter senden, damit der Lotse ihn lesen kann</label>
+        <label><input type="checkbox" name="store" value="1"> Geschwärzten Text speichern (für Übersicht und Kalender)</label>
+        <label><input type="checkbox" name="learn" value="1" disabled> Meine Korrekturen zum Lernen nutzen (nur mit Speichern möglich)</label>
+        <p class="hinweis">Ohne Senden kann der Lotse den Brief nicht lesen.</p>
+        <p>Ohne Speichern wird das Ergebnis nur angezeigt.</p>
+      </fieldset>
+      <fieldset>
+        <legend>Dein Brief</legend>
+        <label for="foto">Foto aufnehmen</label>
+        <input type="file" id="foto" accept="image/*" capture="environment">
+        <label for="datei">Datei wählen</label>
+        <input type="file" id="datei" accept="image/*,application/pdf">
+        <label for="beispiel">Beispielbrief</label>
+        <select id="beispiel">
+          <option value="" selected></option>
+{% for sample in samples %}
+          <option value="{{ sample }}.txt">{{ sample }}</option>
+{% endfor %}
+        </select>
+        <label for="lang">Erklärung in</label>
+        <select name="lang" id="lang">
+          <option value="de" selected>Einfachem Deutsch</option>
+          <option value="en">Englisch</option>
+        </select>
+      </fieldset>
+      <button type="submit" class="knopf">Brief prüfen</button>
+    </form>
     <section id="ergebnis" aria-live="polite"></section>
+{% endblock %}
+{% block scripts %}
+  <script src="/static/app.js" defer></script>
 {% endblock %}
