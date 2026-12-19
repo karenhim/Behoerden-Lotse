@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 01
 current_phase_name: Fundament
 status: executing
-stopped_at: Completed 01-08-PLAN.md
-last_updated: "2026-12-19T10:10:02.300Z"
+stopped_at: Completed 01-04-PLAN.md
+last_updated: "2026-12-19T10:19:22.924Z"
 last_activity: 2026-12-19
 last_activity_desc: Phase 01 execution started
-state_head: d4bb08ab123f5263bd7d118b0d9553ace0b9cc93
+state_head: 10ff193744620e7f8ebbc57f1394c26c7d3c3179
 progress:
   total_phases: 4
   completed_phases: 0
   total_plans: 9
-  completed_plans: 5
+  completed_plans: 6
   percent: 0
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-12-18)
 ## Current Position
 
 Phase: 01 (Fundament) — EXECUTING
-Plan: 6 of 9
+Plan: 7 of 9
 Status: Ready to execute
 Last activity: 2026-12-19 — Phase 01 execution started
 
@@ -61,6 +61,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 01 P03 | 45min | 3 tasks | 12 files |
 | Phase 01 P05 | 12min | 2 tasks | 8 files |
 | Phase 01 P08 | 14 min | 2 tasks | 1 files |
+| Phase 01 P04 | 17min | 3 tasks | 10 files |
 
 ## Accumulated Context
 
@@ -80,6 +81,8 @@ Aktuelle Entscheidungen für die Arbeit:
 - [Phase 01]: 01-03: Korrekturwerte werden geschwärzt gespeichert; Korrekturquote nur über Briefe mit Lern-Einwilligung; .ics nur für gespeicherte Briefe
 - [Phase 01]: 01-05: Rosa nur als Fläche mit dunkler Schrift, Rot als Text nur auf Hell (Kontrast per WCAG-Test); STATIC zur Laufzeit gelesen
 - [Phase 01]: 01-08: Architekturwächter prüfen alle Wurzelmodule dynamisch; Ausnahmen nur TX_OWNERS (core, db) und LETTER_DATA_LAYER (core, db, memory)
+- [Phase 01]: 01-04: Echter Import auf data/ noch offen (nur Trockenlauf wegen Datensicherheitsregel); Idempotenz an Kopie von memory.db belegt: 11 Zeilen aus 8 Briefen
+- [Phase 01]: 01-04: Kostenzeile in eigener Transaktion über core (LLM.on_usage, Standard store_usage); bleibt bei gescheitertem Brief-Speichern stehen (D-28)
 
 ### Pending Todos
 
@@ -104,6 +107,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-19T10:10:02.202Z
-Stopped at: Completed 01-08-PLAN.md
+Last session: 2026-12-19T10:19:22.832Z
+Stopped at: Completed 01-04-PLAN.md
 Resume file: None
