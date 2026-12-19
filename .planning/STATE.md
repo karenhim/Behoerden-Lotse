@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 01
 current_phase_name: Fundament
 status: executing
-stopped_at: Completed 01-01-PLAN.md
-last_updated: "2026-12-19T09:44:11.075Z"
+stopped_at: Completed 01-02-PLAN.md
+last_updated: "2026-12-19T09:49:23.279Z"
 last_activity: 2026-12-19
 last_activity_desc: Phase 01 execution started
-state_head: ebcecfaf4535e5051955a1af98e211a9edecba6b
+state_head: e2cdebca88dfb54ebbfb1a4b41c31e6231460b92
 progress:
   total_phases: 4
   completed_phases: 0
   total_plans: 9
-  completed_plans: 1
+  completed_plans: 2
   percent: 0
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-12-18)
 ## Current Position
 
 Phase: 01 (Fundament) — EXECUTING
-Plan: 2 of 9
+Plan: 3 of 9
 Status: Ready to execute
 Last activity: 2026-12-19 — Phase 01 execution started
 
@@ -57,6 +57,7 @@ Progress: [░░░░░░░░░░] 0%
 | Plan | Duration | Tasks | Files |
 |------|----------|-------|-------|
 | Phase 1 P01 | mehrere Sitzungen | 3 tasks | 6 files |
+| Phase 01 P02 | 15min | 1 tasks | 9 files |
 
 ## Accumulated Context
 
@@ -71,6 +72,8 @@ Aktuelle Entscheidungen für die Arbeit:
 - [Roadmap]: Oberfläche mit Jinja2 und kleinem `app.js`; flaches Modul-Layout; `service.berlin.de` und `berlin.de` nicht in der Allowlist
 - [Phase 1]: D-16: pypdf>=7.4,<8 beibehalten (installiert 7.4.2, Suite grün); kein Rückfall auf >=7.2
 - [Phase 1]: Commits direkt auf main erlaubt (git.allow_default_branch_commits=true, Nutzerentscheidung)
+- [Phase 01]: 01-02: Schema 001 mit letter, corrections, usage; ohne Speichern sind Inhaltsspalten per CHECK NULL (D-04, D-26)
+- [Phase 01]: 01-02: Verbindung im Autocommit-Modus, Schreibwege des Kerns nur über db.tx; Memory.add ohne eigenes commit
 
 ### Pending Todos
 
@@ -95,6 +98,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-19T09:44:10.946Z
-Stopped at: Completed 01-01-PLAN.md
+Last session: 2026-12-19T09:49:23.170Z
+Stopped at: Completed 01-02-PLAN.md
 Resume file: None
