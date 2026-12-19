@@ -1,0 +1,82 @@
+{
+  "recorded_at": "2026-12-20T00:17:38",
+  "transport": "stdio",
+  "steps": [
+    {
+      "tool": "brief_lesen",
+      "args": {
+        "datei": "bafoeg_demo.txt"
+      },
+      "isError": false,
+      "ms": 10,
+      "text": "Amt für Ausbildungsförderung Berlin (ERFUNDENES DEMO-BEISPIEL)\n[ADRESSE], [PLZ] Berlin\n\nFrau [NAME]\n[ADRESSE]\n[PLZ] Berlin\nTelefon [TELEFON]\n\nFörderungsnummer: [TELEFON]                                Berlin, 10.12.2026\n\nAntrag auf Ausbildungsförderung (BAföG) – fehlende Unterlagen\n\nSehr geehrte Frau [NAME],\n\nfür die Bearbeitung Ihres Antrags vom 01.11.2026 fehlen noch folgende Unterlagen:\n\n- Immatrikulationsbescheinigung für das Wintersemester 2026/27\n- Einkommenserklärung Ihrer Eltern (Formblatt 3) für das Jahr 2024\n\nBitte reichen Sie die Unterlagen bis zum 15.01.2027 ein, am einfachsten über BAföG Digital.\nLiegen die Unterlagen bis dahin nicht vor, kann über Ihren Antrag nicht entschieden werden.\n\nMit freundlichen Grüßen\nIm Auftrag\nBeispiel\n"
+    },
+    {
+      "tool": "brief_lesen",
+      "args": {
+        "datei": "../../data/lotse.db"
+      },
+      "isError": true,
+      "ms": 4,
+      "text": "Error executing tool brief_lesen: Nur Dateien im freigegebenen Briefordner sind erlaubt."
+    },
+    {
+      "tool": "behoerdenuebersicht",
+      "args": {},
+      "isError": false,
+      "ms": 12,
+      "text": "{\"briefe\": [{\"id\": \"9e527cdf24\", \"created_at\": \"2026-12-19T23:37:02\", \"letter_type\": \"buergeramt\", \"sender\": \"Bürgeramt Friedrichshain-Kreuzberg\", \"deadline\": \"2027-02-28\", \"action\": \"Pick up the new identity card at the Bürgeramt\", \"corrected\": false}]}"
+    },
+    {
+      "tool": "lernstand",
+      "args": {},
+      "isError": false,
+      "ms": 11,
+      "text": "{\"briefe\": 1, \"einwilligungen\": {\"nur_senden\": 0, \"speichern\": 0, \"speichern_lernen\": 1}, \"eigene_korrekturen\": 0, \"altbestand\": 11, \"kennzahlen\": {\"results\": 1, \"learn_consented\": 1, \"corrected\": 0, \"correction_rate\": 0.0, \"eur_per_letter\": 0.000424, \"seconds_per_letter\": 21.0}}"
+    }
+  ],
+  "server": {
+    "name": "Behörden-Lotse",
+    "protocol": "2025-11-25"
+  },
+  "tools": [
+    {
+      "name": "brief_lesen",
+      "description": "Liest einen Brief (.txt oder PDF mit Text) aus dem freigegebenen Ordner und gibt\nihn geschwärzt zurück (Namen, IBAN, Adressen, Telefon, Steuer-ID). Fotos und Scans\nwerden abgelehnt, weil sie das Bildmodell (API) bräuchten.",
+      "readOnly": true,
+      "input": {
+        "properties": {
+          "datei": {
+            "title": "Datei",
+            "type": "string"
+          }
+        },
+        "required": [
+          "datei"
+        ],
+        "title": "brief_lesenArguments",
+        "type": "object"
+      }
+    },
+    {
+      "name": "behoerdenuebersicht",
+      "description": "Gespeicherte Briefe (nur mit Speicher-Einwilligung), neueste zuerst: Absender,\nFrist, geforderte Handlung. Dieselben Daten wie der Reiter Behördenübersicht.",
+      "readOnly": true,
+      "input": {
+        "properties": {},
+        "title": "behoerdenuebersichtArguments",
+        "type": "object"
+      }
+    },
+    {
+      "name": "lernstand",
+      "description": "Zahlen aus dem Lern-Dashboard: Briefe, Einwilligungen, Korrekturen, Altbestand,\nKorrekturquote und Kosten pro Brief.",
+      "readOnly": true,
+      "input": {
+        "properties": {},
+        "title": "lernstandArguments",
+        "type": "object"
+      }
+    }
+  ]
+}
