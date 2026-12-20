@@ -96,7 +96,8 @@ TDD liegt allein bei Superpowers: Der eigene TDD-Modus von GSD (`workflow.tdd_mo
 
 | Entscheidung | Begründung | Ergebnis |
 |----------|-----------|---------|
-| Erst eigene Web-App, Claude über MCP als zweiter Zugang auf denselben Kern | Bestätigungsablauf und Lern-Dashboard brauchen eine eigene Oberfläche; Demo unabhängig vom Claude-Plan | — Offen |
+| Eigene Web-App mit direkter Claude-API-Anbindung | Das Team hat sich für einen einzigen Zugang entschieden, um Umsetzung und Betrieb einfach zu halten. | Beschlossen, 20.12.2026 |
+| Höchstens 10 € API-Kosten pro Kalendermonat für das gesamte Projekt | App, Tests mit echtem Modell und Auswertungen teilen sich das Budget. Die Entwicklungstests laufen offline. | Laut Nutzerin beträgt das Monatslimit der Organisation BriefBuddy 10 USD. Der Euro-Endbetrag hängt von Wechselkurs und möglichen Zusatzkosten ab. |
 | Nur Berlin, nur BAföG | Wenige zuständige Stellen, prüfbare Quellen, machbares Gold-Set | — Offen |
 | Die Arbeit automatisieren, nicht die Entscheidung: KI schlägt vor, Studierende bestätigt | Bestätigungen sind Lernsignal und Sicherheitsnetz | — Offen |
 | Meilensteine aus kuratierter, belegter Vorlage, kein freier KI-Plan | Erfundene Fristen haben echte Folgen | — Offen |

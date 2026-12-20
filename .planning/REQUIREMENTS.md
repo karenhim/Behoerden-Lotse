@@ -9,19 +9,19 @@ Grundlage: PROJECT.md, `.planning/research/` (STACK, FEATURES, ARCHITECTURE, PIT
 
 ### Fundament (FUND)
 
-- [ ] **FUND-01**: Der Pilot Wohnsitz-Anmeldung ist entfernt (vorher auf einem eigenen Branch gesichert); die App startet und alle Tests laufen ohne ihn.
-- [ ] **FUND-02**: Alle Daten (Briefe, Karten, Vorgänge, Meilensteine, Quellen, Lernereignisse, Korrektur-Gedächtnis) liegen in einer SQLite-Datei; Ergebnis-JSON und JSONL-Schreibpfade der App entfallen (dokumentierte Ausnahme: das Evaluationswerkzeug `sweep.py`/`reflection.py` mit `traces/` und `runs/runs.jsonl`, D-25).
-- [ ] **FUND-03**: Das Schema wird über nummerierte Migrationen (`PRAGMA user_version`) angelegt; ein einmaliges Import-Skript übernimmt den vorhandenen Bestand aus `memory.db`.
-- [ ] **FUND-04**: Ein Speichervorgang schreibt in genau einer Transaktion; es gibt keinen Zustand, in dem nur ein Teil gespeichert ist (dokumentierte Ausnahme: die Kostenzeile in `usage` bleibt nach einem gescheiterten Speichern stehen, weil die Kosten angefallen sind, D-28).
-- [ ] **FUND-05**: Die HTML-Seiten liegen als Vorlagen außerhalb von `app.py` und escapen jeden Brief- und Quelleninhalt automatisch.
-- [ ] **FUND-06**: Die Studierende sieht eine deutsche Oberfläche mit drei Reitern: Brief hochladen, Behördenübersicht, Lern-Dashboard.
-- [ ] **FUND-07**: Web-App und spätere Zugänge (CLI, MCP) rufen dieselben Funktionen eines gemeinsamen Kerns auf; die Web-Schicht enthält keine Fachlogik.
+- [x] **FUND-01**: Der Pilot Wohnsitz-Anmeldung ist entfernt (vorher auf einem eigenen Branch gesichert); die App startet und alle Tests laufen ohne ihn.
+- [x] **FUND-02**: Alle Daten (Briefe, Karten, Vorgänge, Meilensteine, Quellen, Lernereignisse, Korrektur-Gedächtnis) liegen in einer SQLite-Datei; Ergebnis-JSON und JSONL-Schreibpfade der App entfallen (dokumentierte Ausnahme: das Evaluationswerkzeug `sweep.py`/`reflection.py` mit `traces/` und `runs/runs.jsonl`, D-25).
+- [x] **FUND-03**: Das Schema wird über nummerierte Migrationen (`PRAGMA user_version`) angelegt; ein einmaliges Import-Skript übernimmt den vorhandenen Bestand aus `memory.db`.
+- [x] **FUND-04**: Ein Speichervorgang schreibt in genau einer Transaktion; es gibt keinen Zustand, in dem nur ein Teil gespeichert ist (dokumentierte Ausnahme: die Kostenzeile in `usage` bleibt nach einem gescheiterten Speichern stehen, weil die Kosten angefallen sind, D-28).
+- [x] **FUND-05**: Die HTML-Seiten liegen als Vorlagen außerhalb von `app.py` und escapen jeden Brief- und Quelleninhalt automatisch.
+- [x] **FUND-06**: Die Studierende sieht eine deutsche Oberfläche mit drei Reitern: Brief hochladen, Behördenübersicht, Lern-Dashboard.
+- [x] **FUND-07**: Web-App und spätere Zugänge (CLI, MCP) rufen dieselben Funktionen eines gemeinsamen Kerns auf; die Web-Schicht enthält keine Fachlogik.
 
 ### Datenschutz und Einwilligung (DATA)
 
-- [ ] **DATA-01**: Lehnt die Studierende die Einwilligung ab, wird nichts gespeichert, weder Korrektur noch Lernereignis (Einwilligungs-Fehler in `correct.py` behoben, mit Test).
-- [ ] **DATA-02**: Die Studierende entscheidet getrennt über (a) Senden an den Modellanbieter, (b) Speichern des geschwärzten Texts, (c) Nutzung zum Lernen.
-- [ ] **DATA-03**: Gespeichert wird nur geschwärzter Text; Originalfotos und ungeschwärzter Text werden nie gespeichert.
+- [x] **DATA-01**: Lehnt die Studierende die Einwilligung ab, wird nichts gespeichert, weder Korrektur noch Lernereignis (Einwilligungs-Fehler in `correct.py` behoben, mit Test).
+- [x] **DATA-02**: Die Studierende entscheidet getrennt über (a) Senden an den Modellanbieter, (b) Speichern des geschwärzten Texts, (c) Nutzung zum Lernen.
+- [x] **DATA-03**: Gespeichert wird nur geschwärzter Text; Originalfotos und ungeschwärzter Text werden nie gespeichert.
 - [ ] **DATA-04**: Die Studierende kann einen Brief löschen; damit verschwinden auch Karte, Lernereignisse und daraus gelernte Beispiele.
 - [ ] **DATA-05**: Jede KI-Ausgabe ist als KI-generiert gekennzeichnet, mit Hinweis „bitte Original prüfen“.
 
@@ -109,16 +109,16 @@ Welche Phase welche Anforderung abdeckt. Spaltenköpfe und Statuswörter bleiben
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| FUND-01 | Phase 1 | Gaps Found |
-| FUND-02 | Phase 1 | Gaps Found |
-| FUND-03 | Phase 1 | Gaps Found |
-| FUND-04 | Phase 1 | Gaps Found |
-| FUND-05 | Phase 1 | Gaps Found |
-| FUND-06 | Phase 1 | Gaps Found |
-| FUND-07 | Phase 1 | Gaps Found |
-| DATA-01 | Phase 1 | Gaps Found |
-| DATA-02 | Phase 1 | Gaps Found |
-| DATA-03 | Phase 1 | Gaps Found |
+| FUND-01 | Phase 1 | Complete |
+| FUND-02 | Phase 1 | Complete |
+| FUND-03 | Phase 1 | Complete |
+| FUND-04 | Phase 1 | Complete |
+| FUND-05 | Phase 1 | Complete |
+| FUND-06 | Phase 1 | Complete |
+| FUND-07 | Phase 1 | Complete |
+| DATA-01 | Phase 1 | Complete |
+| DATA-02 | Phase 1 | Complete |
+| DATA-03 | Phase 1 | Complete |
 | BRIEF-01 | Phase 2 | Pending |
 | BRIEF-02 | Phase 2 | Pending |
 | BRIEF-03 | Phase 2 | Pending |

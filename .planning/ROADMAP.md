@@ -16,7 +16,7 @@ Phase 3 und Phase 4 hängen beide nur an Phase 2 und lassen sich unabhängig von
 
 Decimal phases appear between their surrounding integers in numeric order.
 
-- [ ] **Phase 1: Fundament** - Pilot entfernen, eine SQLite-Datenbank, Einwilligungs-Fehler beheben, deutsche Oberfläche mit drei Reitern, gemeinsamer Kern (demo-kritisch)
+- [x] **Phase 1: Fundament** - Pilot entfernen, eine SQLite-Datenbank, Einwilligungs-Fehler beheben, deutsche Oberfläche mit drei Reitern, gemeinsamer Kern (demo-kritisch) (completed 2026-12-20)
 - [ ] **Phase 2: Brief, Behörde, Ziel und Karte** - Dünner Ende-zu-Ende-Schnitt mit BAföG-Vorlage, Lernereignissen, eingefrorenem Gold-Set und Demo ohne Netz (demo-kritisch)
 - [ ] **Phase 3: Quellenabruf, Freigabe und Meilenstein-Vorschlag** - Abruf im Intervall mit Team-Freigabe; KI schlägt Meilenstein vor, Studierende bestätigt oder hakt ab (in der Demo mindestens als Fixture-Lauf; zuerst kürzen)
 - [ ] **Phase 4: Lern-Dashboard und Belege** - Verlauf, Trefferquote pro Prüfpunkt auf eingefrorenem Testteil, Regelversionen, Löschen eines Briefs (in der Demo erste Zahlen)
@@ -34,7 +34,7 @@ Decimal phases appear between their surrounding integers in numeric order.
   3. Alle Daten (Brief-Ergebnisse, Korrektur-Gedächtnis) liegen in einer SQLite-Datei (`data/lotse.db`); es entstehen keine Ergebnis-JSON- oder JSONL-Dateien der App mehr (Ausnahme: Evaluationswerkzeug, D-25); der Bestand aus `memory.db` ist importiert (ein zweiter Import-Lauf ändert nichts), und ein Speichervorgang, der mittendrin scheitert, hinterlässt keinen halb gespeicherten Zustand (Ausnahme: die Kostenzeile bleibt, D-28).
   4. Beim Hochladen entscheidet die Studierende getrennt über Senden an den Modellanbieter, Speichern des geschwärzten Texts und Nutzung zum Lernen: Lehnt sie das Senden ab, geht nichts an den Modellanbieter; lehnt sie das Speichern ab, bleibt kein Brieftext in der Datenbank; lehnt sie die Lernnutzung ab, entsteht weder Korrektur noch Lernereignis (Regressionstest zum Einwilligungs-Fehler). In der Datenbank steht nie ein Foto oder ungeschwärzter Text.
   5. Eine Fachfunktion des Kerns (zum Beispiel einen Brief analysieren und speichern) lässt sich ohne Webserver aus einem Skript oder Test aufrufen und liefert dasselbe Ergebnis wie die Web-App; `app.py` enthält nur Routen und Seitenaufbau, kein SQL und keine Fachlogik.
-**Plans:** 11/11 plans executed (2 Lückenschluss-Pläne offen)
+**Plans:** 11/11 plans complete (2 Lückenschluss-Pläne offen)
 
 Plans:
 **Wave 1**
@@ -138,7 +138,7 @@ Statuswörter bleiben englisch, damit die GSD-Werkzeuge die Tabelle fortschreibe
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Fundament | 11/11 | In Progress | - |
+| 1. Fundament | 11/11 | Complete    | 2026-12-20 |
 | 2. Brief, Behörde, Ziel und Karte | 0/0 | Not started | - |
 | 3. Quellenabruf, Freigabe und Meilenstein-Vorschlag | 0/0 | Not started | - |
 | 4. Lern-Dashboard und Belege | 0/0 | Not started | - |
