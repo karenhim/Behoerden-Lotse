@@ -485,7 +485,16 @@ function options() {
     <div class="scroll"><table class="matrix stack"><thead><tr><th>Kriterium</th>${OPTIONS.map((o) => `<th>${o.id} · ${o.h}</th>`).join('')}</tr></thead><tbody>
     ${MATRIX.map(([k, ...cells]) => `<tr><td>${k}</td>${cells.map(([t, m]) => `<td>${mk(m)}${t}</td>`).join('')}</tr>`).join('')}
     </tbody></table></div>
-    <p class="note">Das Team gewichtet die Kriterien selbst. Wer etwa Messbarkeit für die Bewertung am 05.01. hoch gewichtet, kommt zu einem anderen Ergebnis als jemand, der den Bauaufwand am höchsten gewichtet.</p></section>`;
+    <p class="note">Das Team gewichtet die Kriterien selbst. Wer etwa Messbarkeit für die Bewertung am 05.01. hoch gewichtet, kommt zu einem anderen Ergebnis als jemand, der den Bauaufwand am höchsten gewichtet.</p></section>
+  <section class="sec">${secH('Es muss nicht beides sein: wenn nur ein Weg, was ist am einfachsten?', 'eine Aussage über den Aufwand, keine Empfehlung')}
+    <p class="prose">API und MCP schließen sich nicht aus, aber ein Weg allein genügt. „Am einfachsten“ hat dabei zwei Bedeutungen, die zu verschiedenen Antworten führen: <b>wenig neuer Code für den Zugang</b> oder <b>wenig Umbau am bestehenden Projekt</b>.</p>
+    <table class="stack"><thead><tr><th>Nur ein Weg</th><th>Neuer Code für den Zugang</th><th>Umbau am bestehenden Projekt</th><th>Passt zum heutigen Projektziel*</th></tr></thead><tbody>
+      <tr><td>A · nur Claude API</td><td>${mk('p')}keiner, läuft seit Phase 1</td><td>${mk('p')}keiner, Phase 2 baut direkt darauf auf</td><td>${mk('p')}ja: Bestätigen per Klick, Lernereignis, Gold-Set-Messung, Fotos</td></tr>
+      <tr><td>B · nur MCP lokal</td><td>${mk('p')}sehr wenig, Spike mit 3 Werkzeugen steht</td><td>${mk('m')}groß: Fotos fallen weg, Bestätigen und Lernen bräuchten Schreibwerkzeuge, die Messung braucht trotzdem die API, Roadmap und Schutzregel ändern</td><td>${mk('m')}nur teilweise: kein automatisch messbares Lernen</td></tr>
+      <tr><td>C · nur MCP entfernt</td><td>${mk('m')}viel: Server, Zugriffsschutz, Betrieb</td><td>${mk('m')}groß, wie B, dazu Konten und Hosting</td><td>${mk('m')}nur teilweise, wie B</td></tr>
+    </tbody></table>
+    <div class="callout"><b>Ehrlich zusammengefasst:</b> Gemessen am heutigen Stand ist <b>A</b> am einfachsten, denn es muss nichts umgebaut werden, und das Projektziel bleibt erreichbar. <b>B</b> ist der kleinste neue Baustein, verlangt aber, das Ziel zu ändern: weg von „der Agent wird messbar besser“, hin zu „ein BAföG-Werkzeug für Leute, die Claude schon nutzen“. Beides ist ein legitimes Produkt. Welches das Team will, ist eine Frage des Ziels, nicht der Technik.</div>
+    <p class="note">* Projektziel laut PROJECT.md: „Ein Brief geht rein, und die Studierende bekommt einen richtigen, mit Quelle belegten nächsten Schritt …; jede Bestätigung macht den Agenten messbar besser.“</p></section>`;
 }
 
 /* ---------- so-mit-mcp ---------- */
