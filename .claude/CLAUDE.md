@@ -10,6 +10,8 @@ Bewerte neutral, kritisch und ehrlich, unabhängig von der Urheberschaft. Nenne 
 
 ## Workflow: GSD steuert, Superpowers sorgt für Disziplin
 
+Bei jeder Aufgabe den GSD-Ablauf und die dazu passenden Superpowers-Skills anwenden. Jede Rückmeldung endet mit einem konkreten **Nächsten Schritt**. Direkt darunter stehen die kopierbaren Befehle mit den tatsächlichen Argumenten. Bei GSD-Schritten beide Varianten angeben: für Codex etwa `$gsd-discuss-phase 2`, für Claude Code `/gsd-discuss-phase 2`. Bei einem manuellen Schritt die genaue Aktion nennen und den anschließenden Fortsetzungsbefehl angeben.
+
 Zwei Skill-Systeme arbeiten zusammen. Damit nichts doppelt läuft, hat jedes eine klare Rolle.
 
 | Ebene | Zuständig | Werkzeug |
