@@ -150,8 +150,37 @@ td.num{font-family:var(--mono);text-align:right;white-space:nowrap}
 .copy{min-height:36px;padding:0 12px;font-size:13px}
 .pager{display:flex;justify-content:space-between;gap:12px;border-top:1px solid var(--rule);padding-top:18px}
 
+/* option cards + matrix */
+.opt h3 small{display:block;font:500 13px var(--ui);color:var(--muted);margin-top:2px}
+.opt h4{margin:12px 0 4px;font-size:13px;color:var(--muted);font-weight:600}
+.opt ul{list-style:none;padding:0}.opt li{margin-bottom:6px;display:flex;align-items:flex-start}.opt li .mk{margin-top:2px}
+.optgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:14px}
+.mk{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;font:700 12px var(--mono);margin-right:6px;flex:none}
+.mk.p{background:var(--up-wash);color:var(--up)}.mk.m{background:var(--down-wash);color:var(--down)}.mk.t{background:var(--inset);color:var(--ink-2);border:1px solid var(--rule-2)}
+.matrix td{font-size:14px}.matrix td:first-child{font-weight:600}
+/* chat mock-up */
+.split{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:18px;align-items:start}
+.win{background:var(--sheet);border:1px solid var(--rule-2);border-radius:10px;box-shadow:var(--shadow);overflow:hidden}
+.win-bar{display:flex;align-items:center;gap:8px;padding:9px 14px;border-bottom:1px solid var(--rule);font-size:13px;color:var(--muted)}
+.win-bar i{width:10px;height:10px;border-radius:50%;background:var(--rule-2);display:inline-block}
+.win-bar b{margin-left:8px;color:var(--ink);font-weight:600}
+.chat{padding:18px;display:flex;flex-direction:column;gap:14px}
+.bub{max-width:88%;padding:11px 14px;border-radius:12px;font-size:15px}
+.bub.me{align-self:flex-end;background:var(--inset);border:1px solid var(--rule)}
+.bub.ai{align-self:flex-start;border:1px solid var(--rule);background:var(--paper)}
+.bub.ai ul{margin:6px 0;padding-left:18px}
+.bub q{font-family:var(--mono);font-size:13px;background:var(--hl-wash);padding:0 4px;border-radius:2px;quotes:"„" "“"}
+.toolcall{align-self:flex-start;max-width:88%;border:1px dashed var(--tool);border-radius:8px;font-size:13px}
+.toolcall summary{cursor:pointer;padding:8px 12px;min-height:40px;display:flex;align-items:center;gap:8px;font-family:var(--mono)}
+.toolcall pre{margin:0 12px 12px;background:var(--inset);border-radius:4px;padding:10px;max-height:240px;white-space:pre-wrap;font-size:12px}
+.limit{align-self:flex-start;max-width:88%;border-left:3px solid var(--down);padding:6px 12px;font-size:14px;color:var(--ink-2)}
+.webflow{display:flex;flex-direction:column;gap:8px}
+.wstep{display:grid;grid-template-columns:30px minmax(0,1fr);gap:10px;align-items:start;background:var(--sheet);border:1px solid var(--rule);border-radius:6px;padding:10px 12px;font-size:14px}
+.wstep .node{width:28px;height:28px;font-size:12px}
+.wstep b{display:block;font-size:15px}
 @media (max-width:1000px){.flow-row{grid-template-columns:minmax(0,1fr);gap:6px}.arrow{display:none}.tb-cells{grid-template-columns:repeat(2,minmax(0,1fr))}.tb-cell:nth-child(2){border-right:0}.tb-cell:nth-child(-n+2){border-bottom:1px solid var(--rule)}}
 @media (max-width:860px){
+  .split{grid-template-columns:minmax(0,1fr)}
   .app{grid-template-columns:minmax(0,1fr)}
   .rail{position:fixed;inset:0 auto 0 0;width:300px;z-index:40;transform:translateX(-100%);transition:transform .2s}
   .app.open .rail{transform:none;box-shadow:var(--shadow)}
@@ -200,13 +229,46 @@ const STEPS = [
   { id: 'ueberblick', title: 'Überblick', render: overview },
   { id: 'warum', title: 'Warum nur BAföG und Berlin', render: why },
   { id: 'belege', title: 'Belege heute', render: evidence },
-  { id: 'kosten', title: 'Kosten: API oder MCP', render: costs },
-  { id: 'architektur', title: 'Ein Kern, zwei Zugänge', render: architecture },
-  { id: 'demo', title: 'MCP-Demo', render: demo },
+  { id: 'kosten', title: 'Kosten je Zugang', render: costs },
+  { id: 'architektur', title: 'Ein Kern, mehrere Zugänge', render: architecture },
+  { id: 'zugaenge', title: 'Zugänge im Vergleich', render: options },
+  { id: 'so-mit-mcp', title: 'So sähe es mit MCP aus', render: mcpView },
+  { id: 'demo', title: 'MCP-Demo (Aufzeichnung)', render: demo },
   { id: 'skills', title: 'Skills', render: skills },
-  { id: 'kritik', title: 'Gegenargumente', render: critique },
+  { id: 'kritik', title: 'Risiken je Zugang', render: critique },
   { id: 'entscheidung', title: 'Entscheidungsvorlage', render: decision },
 ];
+
+const OPTIONS = [
+  { id: 'A', h: 'Nur Claude API', sub: 'eigene Web-App ruft Claude über unseren Schlüssel auf',
+    pro: ['Ist heute schon gebaut: Lesen, Fotos, Einwilligung, Datenbank, 159 Tests', 'Nutzende brauchen nur einen Browser', 'Einwilligung und Bestätigung per Klick im Kern erzwungen', 'Gold-Set-Messung automatisch möglich (sweep.py), die Grundlage für „messbar besser“', 'Fotos und Scans über das Bildmodell', 'Offline-Demo mit gespeicherten Antworten planbar'],
+    con: ['Wir verantworten die Daten, die über unser Konto an Anthropic gehen (Datenschutzhinweis, Auftragsverarbeitung)', 'Ein gemeinsamer API-Schlüssel: verloren oder Budget leer heißt Stillstand', 'Braucht Netz, wenn kein Offline-Modus läuft', 'Oberfläche bauen und pflegen wir selbst'],
+    trade: ['Kosten ≈ 0,04 ct je Brief aus 10 € Budget, dafür volle Kontrolle', 'Mehr eigener Code, dafür unabhängig vom Claude-Tarif der Nutzenden'] },
+  { id: 'B', h: 'Nur MCP, lokal', sub: 'Claude Desktop oder Claude Code startet unseren Server auf dem eigenen Rechner',
+    pro: ['0 € API: das Modell läuft im Claude-Tarif der Person', 'Sehr wenig Code: der Spike hat 3 Werkzeuge und 5 Tests', 'Claude führt das Gespräch, wir schreiben keine Prompts und keine Oberfläche', 'Daten bleiben auf dem eigenen Rechner, nur der geschwärzte Text geht an Claude', 'Mit dem Skill folgt Claude unseren Regeln (Zitat, keine Rechtsberatung)'],
+    con: ['Nutzende brauchen Claude Desktop, Python und eine Konfiguration', 'Wer den Brief in den Chat kopiert, umgeht Schwärzung und Einwilligung', 'Keine automatische Gold-Set-Messung ohne API', 'Fotos nur mit API, also im MCP-Zugang abgeschaltet', 'Bestätigung im Chat ist kein eindeutiges Lernsignal', 'Free-Tarif hat Nutzungsgrenzen; Verfügbarkeit von Skills je Tarif ungeprüft'],
+    trade: ['Kein API-Budget, dafür hängt alles am Konto der Person', 'Schnell gebaut, dafür Roadmap und Kernversprechen anpassen'] },
+  { id: 'C', h: 'Nur MCP, entfernt', sub: 'öffentlicher HTTPS-Server als Connector in claude.ai',
+    pro: ['Funktioniert in claude.ai im Browser und in der App, ohne Installation', 'Laut Pilot-Notiz auch im Free-Tarif als Connector nutzbar', 'Mit MCP Apps später eine eigene Ansicht in Claude möglich', '0 € API'],
+    con: ['Wir betreiben einen öffentlichen Server: Hosting, Zugriffsschutz, Ausfälle', 'Briefdaten liegen auf unserem Server, also Datenschutz wie bei einem Dienst', 'Konten und Trennung nach Nutzer:innen fehlen heute ganz', 'Größter Aufwand der vier Wege, nicht bis 02.01. machbar', 'Gold-Set-Messung und Fotos weiterhin nur mit API'],
+    trade: ['Beste Erreichbarkeit, dafür Betrieb und Haftung bei uns'] },
+  { id: 'D', h: 'API und MCP', sub: 'Web-App als Hauptweg, MCP als zweiter Zugang auf denselben Kern',
+    pro: ['Alles aus A bleibt, MCP kommt dazu', 'Zeigt den gemeinsamen Kern (FUND-07) live', 'MCP kostet kein API-Budget', 'Spike existiert schon'],
+    con: ['Zwei Zugänge pflegen und testen', 'Schutzregel aus Phase 1 muss bewusst geändert werden', 'Die MCP-Grenzen aus B gelten für den zweiten Zugang weiter', 'Etwas Zeit, die Phase 2 fehlt'],
+    trade: ['Mehr zum Zeigen, dafür mehr Pflege'] },
+];
+const MATRIX = [
+  ['Modellkosten', ['≈ 0,04 ct/Brief, unser Budget', 'p'], ['0 € API, Tarif der Person', 'p'], ['0 € API, dazu Hosting', 't'], ['wie A, MCP 0 €', 'p']],
+  ['Aufwand bis 02.01.', ['gering, gebaut', 'p'], ['gering, Spike da', 'p'], ['hoch', 'm'], ['gering bis mittel', 't']],
+  ['Zugang für Studierende', ['Browser', 'p'], ['Desktop + Python', 'm'], ['claude.ai, Konto nötig', 't'], ['Browser, MCP optional', 'p']],
+  ['Einwilligung erzwingbar', ['ja, im Kern', 'p'], ['nur wenn Datei statt Chat', 'm'], ['ja, serverseitig', 't'], ['in der Web-App ja', 'p']],
+  ['Lernsignal (Bestätigung)', ['Klick, geprüft', 'p'], ['Chat, unklar', 'm'], ['Chat, unklar', 'm'], ['Klick in der Web-App', 'p']],
+  ['Automatisch messbar', ['ja (sweep.py)', 'p'], ['nein, ohne API', 'm'], ['nein, ohne API', 'm'], ['ja', 'p']],
+  ['Fotos von Briefen', ['ja', 'p'], ['nein', 'm'], ['nein', 'm'], ['in der Web-App', 'p']],
+  ['Datenschutz-Verantwortung', ['bei uns (Konto)', 't'], ['meist bei der Person', 't'], ['bei uns (Server)', 'm'], ['bei uns', 't']],
+  ['Demo-Risiko', ['offline planbar', 'p'], ['hängt an Claude-Konto', 't'], ['Server und Netz', 'm'], ['Web-App offline, MCP live', 't']],
+];
+const mk = (k) => `<span class="mk ${k}" aria-label="${{ p: 'Vorteil', m: 'Nachteil', t: 'Abwägung' }[k]}">${{ p: '+', m: '−', t: '~' }[k]}</span>`;
 
 const node = (n) => `<span class="node" aria-hidden="true">${n}</span>`;
 const secH = (t, aside = '') => `<div class="sec-h"><h2>${t}</h2>${aside ? `<span>${aside}</span>` : ''}</div>`;
@@ -224,18 +286,18 @@ function tb(step, title, sub, cells, nav = '') {
 
 /* ---------- 0 ---------- */
 function overview() {
-  return tb(0, 'Nur BAföG, nur Berlin. Über Claude API oder MCP?',
-    'Vorschlag an das Team, mit Belegen und Gegenargumenten. Entschieden wird heute, ob wir den Umfang so schneiden und welchen Zugang zu Claude wir bis zum 05.01. bauen.',
+  return tb(0, 'Nur BAföG, nur Berlin. Und welcher Zugang zu Claude?',
+    'Grundlage für die Entscheidung im Team: Belege, Kosten und Abwägungen für jeden Weg. Die Seite empfiehlt nichts, das Team wägt ab.',
     [{ k: 'Kosten je Brief (gemessen)', v: cent(LETTER_EUR), s: 'Claude Haiku 5.5, Text-PDF' },
      { k: 'Briefe pro Monat für 10 €', v: '≈ ' + de(Math.floor(BUDGET / LETTER_EUR)), s: 'mit Foto: ≈ ' + de(Math.floor(BUDGET / PHOTO_EUR)) + ' (Schätzung)' },
      { k: 'BAföG-Briefe im Gold-Set', v: '0 von 12', s: 'die Belege fehlen noch', alert: true },
-     { k: 'MCP-Spike', v: '3 Werkzeuge', s: '5 Tests grün, Sitzung aufgezeichnet' }],
-    `<a class="btn" href="#warum">Durchgehen →</a><a class="btn ghost" href="#entscheidung">Zur Entscheidung</a>`)
-  + `<p class="lead"><b>Kurz:</b> Das API-Budget entscheidet die Frage nicht. 10 € reichen für über 20.000 Briefe im Monat. Entscheidend sind Einwilligung, Lernsignal und Demo-Risiko. Empfehlung: Web-App mit Claude API als Hauptweg behalten. MCP kommt als zweiter, nur lesender Zugang auf denselben Kern dazu, kostet kein API-Budget und ist heute schon vorführbar. Den Umfang „nur BAföG, nur Berlin“ erst festlegen, wenn das Gold-Set BAföG-Briefe enthält.</p>
+     { k: 'Zugänge im Vergleich', v: '4', s: 'API, MCP lokal, MCP entfernt, beides' }],
+    `<a class="btn" href="#warum">Durchgehen →</a><a class="btn ghost" href="#zugaenge">Zum Vergleich</a>`)
+  + `<p class="lead">Das API-Budget von 10 € im Monat trägt über 20.000 Briefe. Die Kosten allein entscheiden die Frage also nicht. Die Wege unterscheiden sich vor allem darin, wer die Nutzenden sind, wo Einwilligung und Bestätigung stattfinden, ob sich der Agent automatisch messen lässt und wie viel bis zum Demo-Freeze am 02.01. noch zu bauen ist.</p>
   <section class="sec">${secH('Die drei Fragen für heute')}
     <div class="cards">
       <div class="card"><h3>1 · Umfang</h3><p>Schneiden wir v1 auf BAföG in Berlin? Bisher hat das eine Person entschieden. Heute geht es um Belege und Einwände.</p></div>
-      <div class="card"><h3>2 · Zugang zu Claude</h3><p>Web-App mit Claude API, MCP in Claude Desktop oder beides auf demselben Kern?</p></div>
+      <div class="card"><h3>2 · Zugang zu Claude</h3><p>Nur Claude API, nur MCP (lokal oder entfernt) oder beides auf demselben Kern?</p></div>
       <div class="card"><h3>3 · Skills</h3><p>Ein BAföG-Skill im Produkt (Regeln für Claude) und die Entwicklungs-Skills (GSD × Superpowers), die wir schon nutzen.</p></div>
     </div></section>`;
 }
@@ -292,13 +354,13 @@ function costs() {
     { label: 'Foto oder Scan (Schätzung)', v: Math.floor(BUDGET / PHOTO_EUR), cls: 'alt' },
     { label: 'Demo-Bedarf: 4 Personen × 50 Briefe', v: 200, cls: 'hl' },
   ];
-  return tb(3, 'Das API-Budget ist nicht der Engpass', 'Mit Claude Haiku kostet ein Brief Bruchteile eines Cents. MCP spart dieses Geld, verschiebt die Kosten aber auf den Claude-Tarif jeder einzelnen Person.',
+  return tb(3, 'Was jeder Zugang kostet', 'Mit Claude Haiku kostet ein Brief Bruchteile eines Cents. MCP braucht kein API-Budget; die Modellkosten trägt dann der Claude-Tarif der jeweiligen Person.',
     [{ k: 'Extraktion', v: cent(0.000287, 3), s: '2.580 + 107 Token' }, { k: 'Erklärung', v: cent(0.000137, 3), s: '570 + 184 Token' },
      { k: 'Gold-Set-Lauf (12 Briefe)', v: cent(12 * 0.00029, 1), s: 'mit und ohne Gedächtnis ≈ 0,6 ct' }, { k: 'Budget', v: '10 € / Monat', s: 'für das ganze Team' }])
   + `<section class="sec">${secH('Wie viele Briefe 10 € im Monat tragen', 'Preise laut config.example.yaml: 0,10 / 0,50 $ je Mio. Token')}
     ${bars(perMonth, perMonth[0].v, (v) => de(v))}
     <p class="note">Quelle: Kostenzeilen in data/lotse.db (ein echter App-Brief) und 72 Brief-Spuren aus traces/. Die Foto-Zahl ist geschätzt. Preise vor dem 05.01. mit der aktuellen Anthropic-Preisliste abgleichen.</p></section>
-  <section class="sec">${secH('API oder MCP: was es wirklich kostet')}
+  <section class="sec">${secH('Kosten und Bedingungen im Vergleich')}
     <table class="stack"><thead><tr><th>Frage</th><th>Claude API (Web-App)</th><th>MCP in Claude Desktop</th></tr></thead><tbody>
       <tr><td>Wer zahlt das Modell</td><td>Unser API-Budget, ≈ 0,04 ct je Brief</td><td>Der Claude-Tarif jeder Person (Free hat Nutzungsgrenzen)</td></tr>
       <tr><td>Was Nutzende brauchen</td><td>Nur einen Browser</td><td>Claude Desktop, Python, unser Repo und einen Eintrag in der Konfiguration</td></tr>
@@ -316,7 +378,7 @@ function architecture() {
     { n: 2, inp: ['Text-PDF', '.txt'], verb: 'MCP-Server', mod: 'mcp_demo/server.py → core.Lotse', out: ['geschwärzter Text', 'nur lesen'], note: 'Modell im Claude-Tarif, 0 € API', mcp: true },
     { n: 3, inp: ['gold/letters.jsonl'], verb: 'Bewertung', mod: 'sweep.py · viewer.py', out: ['runs/', 'Dashboard'], note: '≈ 0,6 ct je Vergleich' },
   ];
-  return tb(4, 'Ein Kern, zwei Zugänge', 'Die Fachlogik liegt seit Phase 1 in core.Lotse. Web-App und MCP-Server rufen dieselben Funktionen und dieselbe Datenbank auf.',
+  return tb(4, 'Ein Kern, mehrere Zugänge', 'Die Fachlogik liegt seit Phase 1 in core.Lotse. Web-App und MCP-Server rufen dieselben Funktionen und dieselbe Datenbank auf.',
     [{ k: 'Gemeinsamer Kern', v: 'core.Lotse', s: 'FUND-07, umgesetzt' }, { k: 'Datenbank', v: '1 Datei', s: 'data/lotse.db' },
      { k: 'Doppelte Logik im MCP', v: 'keine', s: 'nur Aufrufe des Kerns' }, { k: 'Tests', v: '159 + 5', s: 'Hauptsuite + Spike, grün' }])
   + `<section class="sec">${secH('Wer liest was, wer schreibt was')}
@@ -325,7 +387,61 @@ function architecture() {
       <div class="stage${r.mcp ? ' mcp' : ''}">${node(r.n)}<div><b>${r.verb}</b><span>${esc(r.mod)}</span></div></div>
       <div class="arrow" aria-hidden="true"></div>
       <div class="flow-col out">${chips(r.out, r.mcp ? '' : 'solid')}<p class="note" style="width:100%">${r.note}</p></div></div>`).join('')}</div>
-    <div class="callout">Neu ist nur die gelbe Zeile. Sie liegt auf dem Zweig <code>spike/mcp-demo</code>, nicht in <code>main</code>. Eine Schutzregel aus Phase 1 (<code>tests/test_pilot_removed.py</code>) verbietet MCP-Importe im Hauptordner. Beschließt das Team MCP, ändern wir diese Regel bewusst.</div></section>`;
+    <div class="callout">Die gelbe Zeile ist der Spike. Sie liegt auf dem Zweig <code>spike/mcp-demo</code>, nicht in <code>main</code>. Eine Schutzregel aus Phase 1 (<code>tests/test_pilot_removed.py</code>) verbietet MCP-Importe im Hauptordner. Wählt das Team einen Weg mit MCP, muss diese Regel bewusst geändert werden.</div></section>`;
+}
+
+/* ---------- zugaenge ---------- */
+function options() {
+  return tb(5, 'Zugänge im Vergleich', 'Vier Wege, je mit Vorteilen, Nachteilen und Abwägungen. Die Reihenfolge ist keine Rangfolge.',
+    [{ k: 'Heute gebaut', v: 'A', s: 'Web-App mit Claude API' }, { k: 'Als Spike gebaut', v: 'B', s: 'MCP lokal, 3 Werkzeuge' },
+     { k: 'Nicht gebaut', v: 'C', s: 'MCP entfernt (claude.ai)' }, { k: 'Kombination', v: 'D', s: 'A + B auf einem Kern' }])
+  + `<section class="sec">${secH('Vorteile, Nachteile, Abwägungen')}
+    <div class="optgrid">${OPTIONS.map((o) => `<div class="card opt"><h3>${o.id} · ${o.h}<small>${o.sub}</small></h3>
+      <h4>Vorteile</h4><ul>${o.pro.map((x) => `<li>${mk('p')}${x}</li>`).join('')}</ul>
+      <h4>Nachteile</h4><ul>${o.con.map((x) => `<li>${mk('m')}${x}</li>`).join('')}</ul>
+      <h4>Abwägung</h4><ul>${o.trade.map((x) => `<li>${mk('t')}${x}</li>`).join('')}</ul></div>`).join('')}</div></section>
+  <section class="sec">${secH('Auf einen Blick', '+ Vorteil · − Nachteil · ~ kommt darauf an')}
+    <div class="scroll"><table class="matrix stack"><thead><tr><th>Kriterium</th>${OPTIONS.map((o) => `<th>${o.id} · ${o.h}</th>`).join('')}</tr></thead><tbody>
+    ${MATRIX.map(([k, ...cells]) => `<tr><td>${k}</td>${cells.map(([t, m]) => `<td>${mk(m)}${t}</td>`).join('')}</tr>`).join('')}
+    </tbody></table></div>
+    <p class="note">Das Team gewichtet die Kriterien selbst. Wer etwa Messbarkeit für die Bewertung am 05.01. hoch gewichtet, kommt zu einem anderen Ergebnis als jemand, der den Bauaufwand am höchsten gewichtet.</p></section>`;
+}
+
+/* ---------- so-mit-mcp ---------- */
+function mcpView() {
+  const read = DEMO.steps.find((x) => x.tool === 'brief_lesen' && !x.isError);
+  return tb(6, 'So sähe es mit MCP aus', 'Links ein Gespräch in Claude Desktop mit dem Lotsen als Werkzeug, rechts derselbe Brief in der Web-App. So werden die Unterschiede sichtbar.',
+    [{ k: 'Wo man arbeitet', v: 'im Chat', s: 'Claude Desktop oder Claude Code' }, { k: 'Was Claude sieht', v: 'geschwärzt', s: 'wenn über brief_lesen gelesen' },
+     { k: 'Speichern, Lernen', v: 'nein', s: 'Spike ist nur lesend', alert: true }, { k: 'Modellkosten', v: '0 € API', s: 'Tarif der Person' }])
+  + `<section class="sec">${secH('Ein Brief, zwei Wege', 'Beispiel: Claudes Antworttext ist ausgedacht, die Werkzeug-Ausgabe stammt aus der echten Aufzeichnung')}
+    <div class="split">
+      <div class="win" aria-label="Beispielgespräch in Claude Desktop">
+        <div class="win-bar"><i></i><i></i><i></i><b>Claude Desktop</b><span>· Werkzeug „lotse“ verbunden</span></div>
+        <div class="chat">
+          <div class="bub me">Ich habe Post vom BAföG-Amt bekommen, die Datei heißt bafoeg_demo.txt. Was muss ich bis wann tun?</div>
+          <details class="toolcall"><summary>${mk('t')}lotse · brief_lesen(„bafoeg_demo.txt“) · ${read.ms} ms</summary><pre>${markMasks(read.text)}</pre></details>
+          <div class="bub ai">Hier sind die drei Angaben aus deinem Brief, jeweils mit der Stelle, auf die ich mich stütze:
+            <ul><li><b>Absender:</b> Amt für Ausbildungsförderung Berlin. <q>Amt für Ausbildungsförderung Berlin</q></li>
+            <li><b>Frist:</b> 15.01.2027. <q>bis zum 15.01.2027 ein</q></li>
+            <li><b>Was zu tun ist:</b> die Immatrikulationsbescheinigung für das Wintersemester 2026/27 und die Einkommenserklärung deiner Eltern (Formblatt 3) für 2024 einreichen. <q>fehlen noch folgende Unterlagen</q></li></ul>
+            Laut Brief geht das am einfachsten über BAföG Digital. Stimmen diese drei Angaben mit deinem Originalbrief überein?<br><small class="note">KI-generiert, bitte mit dem Originalbrief prüfen.</small></div>
+          <div class="bub me">Ja, passt. Kannst du mir die Frist eintragen und das speichern?</div>
+          <div class="bub ai">Speichern kann ich hier nicht: Der Lotse ist in Claude nur lesend angebunden. Für Kalendereintrag, Speichern und Lernstand nutze bitte die Web-App des Lotsen.</div>
+          <div class="limit">Hier zeigt sich die Grenze: Die Bestätigung „Ja, passt“ steht nur im Chat. Sie wird kein Lernereignis und zählt im Lern-Dashboard nicht.</div>
+        </div>
+      </div>
+      <div class="webflow" aria-label="Derselbe Brief in der Web-App">
+        ${[['Hochladen', 'Foto, PDF oder Textdatei; auch per Handykamera'], ['Einwilligung', 'Drei getrennte Häkchen: senden, speichern, lernen'], ['Zusammenfassungskarte', 'Absender, Frist und Handlung, je mit Sicherheitswert'], ['Bestätigen oder korrigieren', 'Bewusster Klick; Korrektur wird geschwärzt gespeichert'], ['Lernereignis und Kalender', 'Nur mit Lern-Einwilligung; .ics-Datei aus den bestätigten Werten'], ['Lern-Dashboard', 'Zählt Bestätigungen und Korrekturen, zeigt die Baseline']].map(([h, t], i) => `<div class="wstep">${node(i + 1)}<div><b>${h}</b>${t}</div></div>`).join('')}
+        <p class="note">Die Web-App gibt es heute in Phase 1. Behörde, Ziel und Meilensteine kommen in Phase 2 dazu.</p>
+      </div>
+    </div></section>
+  <section class="sec">${secH('Was sich ändern ließe und was es kostet')}
+    <table class="stack"><thead><tr><th>Erweiterung</th><th>Was es bringt</th><th>Was es kostet</th></tr></thead><tbody>
+      <tr><td>Werkzeug brief_bestaetigen</td><td>Bestätigung im Chat würde gespeichert</td><td>Einwilligung muss im Chat abgefragt werden; serverseitig schwer zu prüfen, ob ein Mensch bestätigt hat</td></tr>
+      <tr><td>Werkzeug frist_als_kalender</td><td>.ics-Datei direkt aus dem Chat</td><td>Schreibzugriff auf die Datenbank, also mehr Prüfung und Tests</td></tr>
+      <tr><td>MCP Apps (Ansicht in Claude)</td><td>Zusammenfassungskarte mit Knöpfen direkt in Claude</td><td>Neue Technik, nur mit entferntem Server sinnvoll (Weg C)</td></tr>
+      <tr><td>Fotos über MCP</td><td>Handyfoto im Chat</td><td>Entweder unsere API (Kosten) oder Claude liest das Foto ungeschwärzt</td></tr>
+    </tbody></table></section>`;
 }
 
 /* ---------- 5 ---------- */
@@ -349,14 +465,14 @@ function demo() {
   const cmd = 'claude mcp add lotse -e LOTSE_BRIEF_DIR=%CD%\\mcp_demo\\briefe -- %CD%\\.venv\\Scripts\\python.exe %CD%\\mcp_demo\\server.py';
   const test = '.venv\\Scripts\\python.exe -m pytest -q mcp_demo\n.venv\\Scripts\\python.exe mcp_demo\\record_demo.py';
   COPY.set('cmd', cmd); COPY.set('test', test);
-  return tb(5, 'MCP-Demo: echte Sitzung, aufgezeichnet', `Aufgezeichnet am ${esc(DEMO.recorded_at.replace('T', ' um '))} über ${esc(DEMO.transport)} mit dem MCP-SDK, Protokoll ${esc(DEMO.server.protocol)}. Unten steht genau, was zwischen Claude und unserem Server hin- und hergeht.`,
+  return tb(7, 'MCP-Demo: echte Sitzung, aufgezeichnet', `Aufgezeichnet am ${esc(DEMO.recorded_at.replace('T', ' um '))} über ${esc(DEMO.transport)} mit dem MCP-SDK, Protokoll ${esc(DEMO.server.protocol)}. Unten steht genau, was zwischen Claude und unserem Server hin- und hergeht.`,
     [{ k: 'Werkzeuge', v: String(DEMO.tools.length), s: DEMO.tools.map((t) => t.name).join(', ') }, { k: 'Alle nur lesend', v: DEMO.tools.every((t) => t.readOnly) ? 'ja' : 'nein', s: 'readOnlyHint gesetzt' },
      { k: 'Modellaufrufe im Server', v: '0', s: 'kein API-Budget' }, { k: 'Antwortzeit', v: Math.max(...DEMO.steps.map((s) => s.ms)) + ' ms', s: 'langsamster Aufruf' }])
   + `<section class="sec">${secH('Die Sitzung Schritt für Schritt', 'Beispielbrief ist erfunden: mcp_demo/briefe/bafoeg_demo.txt')}
     <div class="demo"><div class="demo-steps" role="tablist" aria-label="Demo-Schritte">${DEMO.steps.map((s, i) => `<button type="button" role="tab" id="demo-${i}" aria-selected="${i === demoIdx}">${node(i + 1)}<span>${DEMO_LABELS[i][0]}</span></button>`).join('')}</div>
     <div class="demo-body" id="demo-body" role="tabpanel">${demoBody()}</div></div>
     <p class="note">Schwarz hinterlegt: vom Kern geschwärzt, bevor Claude den Text sieht. Auffällig: Die Förderungsnummer wird als [TELEFON] beschriftet. Geschwärzt ist sie, nur das Etikett stimmt nicht. Die Übersicht zeigt die Handlung auf Englisch, weil die Erklärsprache auf en steht.</p></section>
-  <section class="sec">${secH('Live vorführen (Plan für 9 Uhr)')}
+  <section class="sec">${secH('Live vorführen')}
     <div class="cards">
       <div class="card"><div class="copy-row"><h3>1 · Prüfen</h3><button class="btn ghost copy" type="button" data-copy="test">Kopieren</button></div><pre>${esc(test)}</pre></div>
       <div class="card"><div class="copy-row"><h3>2 · In Claude Code einbinden</h3><button class="btn ghost copy" type="button" data-copy="cmd">Kopieren</button></div><pre>${esc(cmd)}</pre><p class="note">Im Projektordner ausführen. Für Claude Desktop steht die JSON-Konfiguration in mcp_demo/README.md.</p></div>
@@ -366,7 +482,7 @@ function demo() {
 
 /* ---------- 6 ---------- */
 function skills() {
-  return tb(6, 'Skills: einer fürs Produkt, mehrere für uns', 'Ein Produkt-Skill gibt Claude unsere Regeln mit: Belege zitieren, nichts erfinden, nicht rechtlich bewerten. Die Entwicklungs-Skills regeln schon heute, wie wir programmieren.',
+  return tb(8, 'Skills: einer fürs Produkt, mehrere für uns', 'Ein Produkt-Skill gibt Claude unsere Regeln mit: Belege zitieren, nichts erfinden, nicht rechtlich bewerten. Die Entwicklungs-Skills regeln schon heute, wie wir programmieren.',
     [{ k: 'Produkt-Skill', v: 'bafoeg-berlin', s: 'Entwurf, nur Regeln, keine Fakten' }, { k: 'Entwicklungs-Skills', v: '5', s: 'über agent_skills an GSD-Agenten' },
      { k: 'Kosten', v: '0 €', s: 'Text, den Claude liest' }, { k: 'Verfügbarkeit', v: 'prüfen', s: 'je Claude-Tarif vor dem 05.01.' }])
   + `<section class="sec">${secH('Produkt-Skill: bafoeg-berlin', 'mcp_demo/skill/bafoeg-berlin/SKILL.md')}
@@ -387,40 +503,41 @@ function skills() {
 
 /* ---------- 7 ---------- */
 function critique() {
-  const items = [
-    ['„MCP ist billiger“ trägt nicht', 'Die API kostet uns ≈ 0,04 ct je Brief. Wer mit Kosten argumentiert, wird beim ersten Nachrechnen widerlegt. Das stärkere Argument für MCP ist ein Zugang ohne eigene Oberfläche und eine Demo des gemeinsamen Kerns.'],
-    ['Die Zielgruppe hat kein Claude Desktop', 'Studierende mit BAföG-Brief installieren kein Python und keine MCP-Konfiguration. MCP eignet sich für uns als Team und für Fortgeschrittene, nicht als Hauptprodukt.'],
-    ['Datenschutz kippt im Chat', 'Fügt jemand den Brief direkt in den Chat ein, gehen ungeschwärzte Daten über ein privates Claude-Konto an den Anbieter, an unserer Einwilligung vorbei. Phase 1 hat genau diese Einwilligung erzwungen.'],
-    ['Das Lernsignal wird schwächer', 'Das Projekt lebt von bewussten Bestätigungen. In einem Chat sind sie nicht eindeutig und lassen sich serverseitig nicht prüfen.'],
-    ['BAföG ist noch nicht belegt', 'Das Gold-Set enthält 0 BAföG-Briefe. Die Baseline-Zahlen gelten für Finanzamt, Jobcenter und andere Behörden.'],
-    ['Zeit', 'Demo-Freeze ist am 02.01. Phase 2 ist noch nicht geplant, und in der Abnahme von Phase 1 ist ein Test offen (README und Schnellstart). Jede neue Baustelle geht von Phase 2 ab.'],
+  const groups = [
+    ['A · Nur Claude API', ['Ein gemeinsamer Schlüssel und ein Budget müssen überwacht werden (Kostenwarnung gibt es)', 'Datenschutz: Briefe gehen über unser Konto an den Anbieter, das gehört in Datenschutzhinweis und Einwilligungstext', 'Ausfall von Netz oder Anbieter während der Demo, abgefangen nur durch den Offline-Modus aus Phase 2']],
+    ['B · Nur MCP, lokal', ['Die Zielgruppe kommt ohne Installation nicht heran', 'Ein in den Chat kopierter Brief umgeht Schwärzung und Einwilligung', 'Ohne API keine automatische Messung, also schwächere Belege für den 05.01.', 'Roadmap und Kernversprechen müssten angepasst werden']],
+    ['C · Nur MCP, entfernt', ['Betrieb eines öffentlichen Servers mit Briefdaten ohne Konten und Zugriffsschutz', 'Zeitlich bis zum Demo-Freeze nicht realistisch']],
+    ['D · API und MCP', ['Zwei Zugänge kosten Pflege und Testzeit, die Phase 2 fehlt', 'Gefahr, dass die Demo zwei halbe statt eines ganzen Ablaufs zeigt']],
+    ['Für alle Wege', ['Das Gold-Set enthält 0 BAföG-Briefe; die Baseline gilt für andere Behörden', 'Die Baseline schwankt (72 bis 94 % mit Gedächtnis), bei 12 Briefen ist ein Brief rund 8 Prozentpunkte', 'Phase 2 ist noch nicht geplant, die Phase-1-Abnahme hat einen offenen Test', 'Nutzungsbedingungen von stw.berlin für den Quellenabruf sind ungeprüft']],
   ];
-  return tb(7, 'Gegenargumente, ehrlich', 'Diese Einwände wird jemand im Team oder in der Jury bringen. Besser, wir sagen sie zuerst.',
-    [{ k: 'Starke Einwände', v: String(items.length), s: 'siehe unten' }, { k: 'Durch den Spike entkräftet', v: '2', s: 'Kosten im Server, Pfadschutz' },
-     { k: 'Offen', v: '4', s: 'Zielgruppe, Datenschutz, Lernsignal, Belege', alert: true }, { k: 'Tage bis Freeze', v: '13', s: '02.01.2027' }])
-  + `<section class="sec">${secH('Einwand und Antwort')}<div class="cards">${items.map(([h, p]) => `<div class="card"><h3>${h}</h3><p>${p}</p></div>`).join('')}</div></section>`;
+  return tb(9, 'Risiken je Zugang', 'Diese Einwände wird jemand im Team oder in der Jury bringen. Sie stehen hier für jeden Weg, ohne Wertung.',
+    [{ k: 'Wege', v: '4', s: 'plus Risiken für alle' }, { k: 'Durch den Spike geklärt', v: '2', s: 'Kosten im Server, Pfadschutz' },
+     { k: 'Gilt für jeden Weg', v: '4', s: 'Belege, Zeit, Quellen', alert: true }, { k: 'Tage bis Freeze', v: '13', s: '02.01.2027' }])
+  + `<section class="sec">${secH('Risiken')}<div class="cards">${groups.map(([h, xs]) => `<div class="card"><h3>${h}</h3><ul>${xs.map((x) => `<li>${x}</li>`).join('')}</ul></div>`).join('')}</div></section>`;
 }
 
 /* ---------- 8 ---------- */
 function decision() {
-  const opts = [
-    { h: 'A · Nur Claude API (Web-App)', pick: false, pro: ['Einwilligung und Lernsignal erzwungen', 'Für alle nutzbar, nur ein Browser', 'Kosten ≈ 0,04 ct je Brief'], con: ['Wir sind für Daten verantwortlich, die über unser Konto an Anthropic gehen (Datenschutzhinweis, Auftragsverarbeitung)', 'Ein gemeinsamer API-Schlüssel: geht er verloren oder ist das Budget leer, steht alles', 'Braucht Netz, wenn kein Offline-Modus eingeschaltet ist', 'Oberfläche bauen und pflegen wir selbst'], cost: '≈ 0,1 € im Monat bei Demo-Last' },
-    { h: 'B · Nur MCP + Skill', pick: false, pro: ['0 € API', 'Schnell vorführbar'], con: ['Zielgruppe ausgeschlossen', 'Einwilligung umgehbar', 'Lern-Dashboard bräuchte trotzdem die Web-App'], cost: '0 € API, dafür Claude-Tarif je Person' },
-    { h: 'C · Web-App + MCP nur lesend', pick: true, pro: ['Hauptweg bleibt sicher und messbar', 'MCP zeigt den gemeinsamen Kern', 'Spike existiert, 5 Tests grün'], con: ['Etwas mehr Pflege', 'Schutzregel aus Phase 1 muss bewusst geändert werden'], cost: '≈ 0,1 € im Monat + 0 € für MCP' },
-  ];
-  return tb(8, 'Empfehlung: Option C, Umfang unter Vorbehalt', 'Web-App mit Claude API bleibt der Hauptweg. MCP und der BAföG-Skill kommen als zweiter Zugang dazu, nur lesend. „Nur BAföG, nur Berlin“ beschließen wir, sobald BAföG-Briefe im Gold-Set sind.',
-    [{ k: 'API-Kosten', v: '< 1 € / Monat', s: 'von 10 € Budget' }, { k: 'Neue Werkzeuge', v: '0', s: 'mcp ist schon installiert' },
-     { k: 'Aufwand MCP in main', v: '≈ 1 Tag', s: 'Schutzregel, Doku, Review' }, { k: 'Entscheidung', v: 'heute', s: 'Team' }])
-  + `<section class="sec">${secH('Drei Optionen')}<div class="cards">${opts.map((o) => `<div class="card${o.pick ? ' pick' : ''}"><h3>${o.h}${o.pick ? ' · Empfehlung' : ''}</h3>
-      <ul>${o.pro.map((x) => `<li><span class="tag ok">+</span>${x}</li>`).join('')}${o.con.map((x) => `<li><span class="tag no">−</span>${x}</li>`).join('')}</ul><p class="note">${o.cost}</p></div>`).join('')}</div></section>
+  return tb(10, 'Entscheidungsvorlage', 'Zwei Beschlüsse: der Umfang und der Zugang zu Claude. Die Seite legt keine Antwort nahe; die Kriterien gewichtet das Team.',
+    [{ k: 'Beschluss 1', v: 'Umfang', s: 'nur BAföG, nur Berlin?' }, { k: 'Beschluss 2', v: 'Zugang', s: 'A, B, C oder D' },
+     { k: 'API-Budget', v: '10 € / Monat', s: 'reicht für jeden Weg' }, { k: 'Demo-Freeze', v: '02.01.', s: 'Präsentation 05.01.' }])
+  + `<section class="sec">${secH('Fragen, die die Wahl entscheiden')}
+    <table class="stack"><thead><tr><th>Frage</th><th>Spricht eher für</th></tr></thead><tbody>
+      <tr><td>Müssen Studierende ohne Installation den Lotsen nutzen können?</td><td>A, D (oder C mit Server-Betrieb)</td></tr>
+      <tr><td>Soll „messbar besser“ mit Zahlen belegt werden (Gold-Set)?</td><td>A, D</td></tr>
+      <tr><td>Soll so wenig neuer Code wie möglich entstehen?</td><td>A (gebaut) oder B (Spike)</td></tr>
+      <tr><td>Soll kein API-Budget verbraucht werden?</td><td>B, C</td></tr>
+      <tr><td>Soll die Integration in Claude ein Teil der Demo sein?</td><td>B, C, D</td></tr>
+      <tr><td>Wollen wir keinen öffentlichen Server betreiben?</td><td>A, B, D</td></tr>
+    </tbody></table></section>
   <section class="sec">${secH('Nächste Schritte, nachprüfbar')}
-    <table class="stack"><thead><tr><th>Schritt</th><th>Wer</th><th>Bis</th><th>Fertig, wenn</th></tr></thead><tbody>
-      <tr><td>8 bis 12 erfundene BAföG-Briefe ins Gold-Set, Testteil einfrieren</td><td>offen</td><td>23.12.</td><td>sweep.py meldet die BAföG-Trefferquote</td></tr>
-      <tr><td>Kurzumfrage: Wer hatte welche Briefe vom BAföG-Amt?</td><td>offen</td><td>22.12.</td><td>Ergebnis steht als Zahl auf einer Folie</td></tr>
-      <tr><td>Nutzungsbedingungen stw.berlin prüfen, sonst Vorlage von Hand pflegen</td><td>offen</td><td>23.12.</td><td>Entscheidung steht in PROJECT.md</td></tr>
-      <tr><td>Phase 2 planen (/gsd-plan-phase 2)</td><td>offen</td><td>21.12.</td><td>PLAN.md geprüft</td></tr>
-      <tr><td>MCP in main übernehmen (bei Option C)</td><td>offen</td><td>nach Phase 2</td><td>Schutzregel geändert, Tests grün, Review durch</td></tr>
-      <tr><td>Phase-1-Abnahme abschließen (README-Test)</td><td>offen</td><td>21.12.</td><td>01-UAT.md vollständig</td></tr>
+    <table class="stack"><thead><tr><th>Schritt</th><th>Gilt für</th><th>Bis</th><th>Fertig, wenn</th></tr></thead><tbody>
+      <tr><td>8 bis 12 erfundene BAföG-Briefe ins Gold-Set, Testteil einfrieren</td><td>alle Wege</td><td>23.12.</td><td>sweep.py meldet die BAföG-Trefferquote</td></tr>
+      <tr><td>Kurzumfrage: Wer hatte welche Briefe vom BAföG-Amt?</td><td>Beschluss 1</td><td>22.12.</td><td>Ergebnis steht als Zahl auf einer Folie</td></tr>
+      <tr><td>Nutzungsbedingungen stw.berlin prüfen, sonst Vorlage von Hand pflegen</td><td>alle Wege</td><td>23.12.</td><td>Entscheidung steht in PROJECT.md</td></tr>
+      <tr><td>Phase 2 planen (/gsd-plan-phase 2) passend zum gewählten Weg</td><td>alle Wege</td><td>21.12.</td><td>PLAN.md geprüft</td></tr>
+      <tr><td>MCP über GSD in main übernehmen, Schutzregel ändern</td><td>B, D</td><td>nach Beschluss</td><td>Tests grün, Review durch</td></tr>
+      <tr><td>Phase-1-Abnahme abschließen (README-Test)</td><td>alle Wege</td><td>21.12.</td><td>01-UAT.md vollständig</td></tr>
     </tbody></table>
     <p class="note">„Wer“ trägt das Team in der Runde ein.</p></section>`;
 }
