@@ -1,14 +1,14 @@
 ---
-status: partial
+status: complete
 phase: 01-fundament
 source: [01-VERIFICATION.md]
 started: 2026-12-19T22:40:00Z
-updated: 2026-12-19T22:52:03Z
+updated: 2026-12-20T16:36:09Z
 ---
 
 ## Current Test
 
-[testing paused — 1 items outstanding]
+Abnahme beendet.
 
 ## Tests
 
@@ -31,14 +31,16 @@ result: pass
 
 ### 5. python sweep.py, python viewer.py, README lesen (Plan 01-09)
 expected: Deutsche Baseline-Seite erscheint im Lern-Dashboard; README ist verständlich und die Schnellstart-Befehle laufen
-result: [pending]
+evidence: 20.12.2026 unter Windows mit vorhandener Projektumgebung. `sweep.py` nutzte zwölf vorhandene Auswertungen (91,7 % gesamt). `viewer.py --no-open` erzeugte dashboard/index.html. App mit --offline --no-open und flüchtiger Datenbank gestartet. Startseite, /lernen und /baseline antworteten mit HTTP 200. Das Lern-Dashboard bettet /baseline ein, die Seite enthält die Überschrift „Behörden-Lotse: Auswertung (Baseline v0)“. Keine Neuinstallation oder visuelle Browserabnahme durchgeführt.
+feedback: Die Nutzerin hat bestätigt, dass der README-Schnellstart verständlich genug ist, um die App selbst zu starten.
+result: pass
 
 ## Summary
 
 total: 5
-passed: 3
+passed: 4
 issues: 0
-pending: 1
+pending: 0
 skipped: 1
 blocked: 0
 
