@@ -286,25 +286,49 @@ function tb(step, title, sub, cells, nav = '') {
 
 /* ---------- 0 ---------- */
 function overview() {
-  return tb(0, 'Nur BAföG, nur Berlin. Und welcher Zugang zu Claude?',
-    'Grundlage für die Entscheidung im Team: Belege, Kosten und Abwägungen für jeden Weg. Die Seite empfiehlt nichts, das Team wägt ab.',
+  return tb(0, 'BAföG in Berlin: Was ist in meinem Antrag noch offen?',
+    'Wir bauen die Web-App mit direkter Claude-API. Der Vergleich mit MCP dokumentiert die verworfenen Alternativen.',
     [{ k: 'Kosten je Brief (gemessen)', v: cent(LETTER_EUR), s: 'Claude Haiku 5.5, Text-PDF' },
      { k: 'Briefe pro Monat für 10 €', v: '≈ ' + de(Math.floor(BUDGET / LETTER_EUR)), s: 'mit Foto: ≈ ' + de(Math.floor(BUDGET / PHOTO_EUR)) + ' (Schätzung)' },
      { k: 'BAföG-Briefe im Gold-Set', v: '0 von 12', s: 'die Belege fehlen noch', alert: true },
      { k: 'Zugänge im Vergleich', v: '4', s: 'API, MCP lokal, MCP entfernt, beides' }],
     `<a class="btn" href="#warum">Durchgehen →</a><a class="btn ghost" href="#zugaenge">Zum Vergleich</a>`)
   + `<p class="lead">Das API-Budget von 10 € im Monat trägt über 20.000 Briefe. Die Kosten allein entscheiden die Frage also nicht. Die Wege unterscheiden sich vor allem darin, wer die Nutzenden sind, wo Einwilligung und Bestätigung stattfinden, ob sich der Agent automatisch messen lässt und wie viel bis zum Demo-Freeze am 02.01. noch zu bauen ist.</p>
+  <section class="sec">${secH('Von BriefBuddy zum Behörden-Lotsen')}
+    <p><strong>BriefBuddy begann beim einzelnen Brief.</strong> Eine Studentin lädt ein Schreiben hoch und sieht, wer ihr schreibt, was sie tun soll und bis wann. Diesen Ablauf nutzt der Behörden-Lotse weiter.</p>
+    <p><strong>Der Behörden-Lotse soll mehrere Briefe zu einem BAföG-Vorgang verbinden.</strong> Heute zeigt die Web-App gespeicherte Briefe mit Aufgabe und Frist in einer Übersicht. Geplant ist, dass sie etwa eine Nachforderung dem laufenden Antrag zuordnet und den nächsten Schritt mit einer amtlichen Quelle vorschlägt. Die Studentin soll den Vorschlag prüfen und bestätigen können.</p>
+  </section>
+  <section class="sec">${secH('Was kann unsere Web-App anders machen als Claude?')}
+    <p>Wer einen Brief im Claude-Chat öffnet, kann fragen: „Was muss ich bis wann tun?“ Im Behörden-Lotsen übernimmt Claude ebenfalls die Textanalyse. Die Web-App führt Studierende durch die Schritte vor und nach der Antwort.</p>
+    <div class="cards">
+      <div class="card"><h3>Vor der Analyse</h3><p>Studierende entscheiden pro Brief über Senden, Speichern und Lernen. Bei Textdateien und lesbaren Text-PDFs schwärzt die App erkannte persönliche Angaben vor der Analyse. Bei Fotos und Scans erhält das Bildmodell zuerst das Bild oder PDF zur Texterkennung.</p></div>
+      <div class="card"><h3>Vom Brief zum Termin</h3><p>Fordert das BAföG-Amt einen Nachweis an, erscheinen Absender, Aufgabe und Frist in festen Feldern. Wer das Ergebnis speichert, findet es in der Behördenübersicht wieder und kann eine erkannte Frist in den eigenen Kalender übernehmen.</p></div>
+      <div class="card"><h3>Aus einer Korrektur lernen</h3><p>Hat Claude die falsche Frist gelesen? Mit Lernfreigabe können Studierende das Datum korrigieren. Bei ähnlichen Briefen kann der Lotse die Korrektur als Beispiel heranziehen. Im Lern-Dashboard bleibt sichtbar, was geändert wurde.</p></div>
+    </div>
+    <p><strong>Wann reicht der Chat?</strong> Für eine einmalige Erklärung mit freien Rückfragen ist er oft der kürzere Weg. Ohne Anbindung an den Lotsen kann Claude im Chat weder dessen lokale Briefübersicht lesen noch dort eine Korrektur speichern. Wer mehrere Schreiben nachverfolgt, findet genau diese Arbeitsschritte in der Web-App.</p>
+  </section>
+  <section class="sec">${secH('Was ist beim zweiten Brief noch offen?')}
+    <p>Das Amt fordert zwei Nachweise an. Im nächsten Schreiben bestätigt es nur einen. Unser Ziel: Die Studentin sieht, welcher Nachweis offen ist, bis wann er vorliegen soll und welche Textstelle das belegt. Sie kann die Zuordnung zum Antrag korrigieren. Ihre eigene Angabe „abgeschickt“ und die spätere Bestätigung des Amts bleiben unterscheidbar.</p>
+    <p><strong>So testen wir unseren Vorteil gegenüber Claude:</strong> Am Projektende laden unsere beiden Kolleginnen denselben Stand von GitHub und starten die App lokal. Jede löst zwei vergleichbare Fälle mit erfundenen Briefen, einmal im Chat und einmal in der App, in umgekehrter Reihenfolge zur anderen Testerin. Zuerst vergleichen wir Aufgabe, Frist und Belegstelle mit der Musterlösung, danach Zeit und Rückfragen. Ob die App einen Vorteil bringt, ist offen.</p></section>
+  <section class="sec">${secH('Wie viel vom BAföG-Ablauf lässt sich automatisieren?')}
+    <p>Beispiel: Das Amt fordert einen Nachweis an. Die App kann Aufgabe und Frist aus dem Brief übernehmen. Meldet die Studentin später „abgeschickt“, belegt das den Versand aus ihrer Sicht. Ob das Amt den Nachweis akzeptiert hat, bleibt bis zu einer Rückmeldung offen.</p>
+    <table class="stack"><thead><tr><th>Abwägung</th><th>Vorteil</th><th>Nachteil oder Grenze</th></tr></thead><tbody>
+      <tr><td>Vorgang und nächsten Schritt vorschlagen (geplant)</td><td>Die Studentin muss frühere Schreiben seltener durchsuchen.</td><td>Ein falsch zugeordneter Brief kann den nächsten Schritt verfälschen. Die Bestätigung kostet Zeit.</td></tr>
+      <tr><td>Frist in den Kalender übernehmen (heute)</td><td>Das Abtippen entfällt.</td><td>Eine falsch gelesene Frist wandert ebenfalls in den Kalender. Das Datum im Brief muss geprüft werden.</td></tr>
+      <tr><td>Modell je nach Schwierigkeit wählen (Idee)</td><td>Einfache Briefe könnten günstiger verarbeitet werden. Der Kalenderexport braucht schon heute keinen weiteren Modellaufruf.</td><td>Ein zweiter Modellaufruf kostet zusätzliche Tokens. Ob die Auswahl bei gleicher Fristgenauigkeit Geld spart, ist an BAföG-Briefen noch ungemessen.</td></tr>
+    </tbody></table>
+  </section>
   <section class="sec">${secH('Die drei Fragen für heute')}
     <div class="cards">
       <div class="card"><h3>1 · Umfang</h3><p>Schneiden wir v1 auf BAföG in Berlin? Bisher hat das eine Person entschieden. Heute geht es um Belege und Einwände.</p></div>
-      <div class="card"><h3>2 · Zugang zu Claude</h3><p>Nur Claude API, nur MCP (lokal oder entfernt) oder beides auf demselben Kern?</p></div>
+      <div class="card"><h3>2 · Zugang zu Claude</h3><p>Beschlossen: Die Web-App nutzt direkt die Claude-API. Der Vergleich zeigt die Gründe.</p></div>
       <div class="card"><h3>3 · Skills</h3><p>Ein BAföG-Skill im Produkt (Regeln für Claude) und die Entwicklungs-Skills (GSD × Superpowers), die wir schon nutzen.</p></div>
     </div></section>`;
 }
 
 /* ---------- 1 ---------- */
 function why() {
-  return tb(1, 'Warum nur BAföG und Berlin', 'Ein enger Schnitt macht Quellen, Gold-Set und Demo für vier Personen prüfbar. Für die Nachfrage fehlen uns noch eigene Zahlen.',
+  return tb(1, 'Warum nur BAföG und Berlin', 'Ein enger Schnitt macht Quellen, Gold-Set und Demo für unser dreiköpfiges Team prüfbar. Für die Nachfrage fehlen uns noch eigene Zahlen.',
     [{ k: 'Lebenslage', v: '1', s: 'BAföG, statt 6 Briefarten heute' }, { k: 'Stadt', v: 'Berlin', s: 'eine Quellenliste' },
      { k: 'Meilensteine', v: 'M1–M8', s: 'Vorlage folgt in Phase 2' }, { k: 'Eigene Nachfrage-Daten', v: 'keine', s: 'vor dem 05.01. erheben', alert: true }])
   + `<section class="sec">${secH('Argumente, die wir schon belegen können')}
@@ -412,7 +436,7 @@ function options() {
       <tr><td>B · nur MCP lokal</td><td>${mk('p')}sehr wenig, Spike mit 3 Werkzeugen steht</td><td>${mk('m')}groß: Fotos fallen weg, Bestätigen und Lernen bräuchten Schreibwerkzeuge, die Messung braucht trotzdem die API, Roadmap und Schutzregel ändern</td><td>${mk('m')}nur teilweise: kein automatisch messbares Lernen</td></tr>
       <tr><td>C · nur MCP entfernt</td><td>${mk('m')}viel: Server, Zugriffsschutz, Betrieb</td><td>${mk('m')}groß, wie B, dazu Konten und Hosting</td><td>${mk('m')}nur teilweise, wie B</td></tr>
     </tbody></table>
-    <div class="callout"><b>Ehrlich zusammengefasst:</b> Gemessen am heutigen Stand ist <b>A</b> am einfachsten, denn es muss nichts umgebaut werden, und das Projektziel bleibt erreichbar. <b>B</b> ist der kleinste neue Baustein, verlangt aber, das Ziel zu ändern: weg von „der Agent wird messbar besser“, hin zu „ein BAföG-Werkzeug für Leute, die Claude schon nutzen“. Beides ist ein legitimes Produkt. Welches das Team will, ist eine Frage des Ziels, nicht der Technik.</div>
+    <div class="callout"><b>Ehrlich zusammengefasst:</b> Gemessen am heutigen Stand ist <b>A</b> am einfachsten, denn es muss nichts umgebaut werden, und das Projektziel bleibt erreichbar. <b>B</b> ist der kleinste neue Baustein, verlangt aber, das Ziel zu ändern: weg von „der Agent wird messbar besser“, hin zu „ein BAföG-Werkzeug für Leute, die Claude schon nutzen“. Beides ist ein legitimes Produkt. Das Team hat Option A gewählt, um Entwicklung und Betrieb einfach zu halten.</div>
     <p class="note">* Projektziel laut PROJECT.md: „Ein Brief geht rein, und die Studierende bekommt einen richtigen, mit Quelle belegten nächsten Schritt …; jede Bestätigung macht den Agenten messbar besser.“</p></section>`;
 }
 
@@ -517,7 +541,7 @@ function critique() {
     ['B · Nur MCP, lokal', ['Die Zielgruppe kommt ohne Installation nicht heran', 'Ein in den Chat kopierter Brief umgeht Schwärzung und Einwilligung', 'Ohne API keine automatische Messung, also schwächere Belege für den 05.01.', 'Roadmap und Kernversprechen müssten angepasst werden']],
     ['C · Nur MCP, entfernt', ['Betrieb eines öffentlichen Servers mit Briefdaten ohne Konten und Zugriffsschutz', 'Zeitlich bis zum Demo-Freeze nicht realistisch']],
     ['D · API und MCP', ['Zwei Zugänge kosten Pflege und Testzeit, die Phase 2 fehlt', 'Gefahr, dass die Demo zwei halbe statt eines ganzen Ablaufs zeigt']],
-    ['Für alle Wege', ['Das Gold-Set enthält 0 BAföG-Briefe; die Baseline gilt für andere Behörden', 'Die Baseline schwankt (72 bis 94 % mit Gedächtnis), bei 12 Briefen ist ein Brief rund 8 Prozentpunkte', 'Phase 2 ist noch nicht geplant, die Phase-1-Abnahme hat einen offenen Test', 'Nutzungsbedingungen von stw.berlin für den Quellenabruf sind ungeprüft']],
+    ['Für alle Wege', ['Das Gold-Set enthält 0 BAföG-Briefe; die Baseline gilt für andere Behörden', 'Die Baseline schwankt (72 bis 94 % mit Gedächtnis), bei 12 Briefen ist ein Brief rund 8 Prozentpunkte', 'Phase 2 ist in Planung, der Kameratest auf dem Handy ist zurückgestellt', 'Nutzungsbedingungen von stw.berlin für den Quellenabruf sind ungeprüft']],
   ];
   return tb(9, 'Risiken je Zugang', 'Diese Einwände wird jemand im Team oder in der Jury bringen. Sie stehen hier für jeden Weg, ohne Wertung.',
     [{ k: 'Wege', v: '4', s: 'plus Risiken für alle' }, { k: 'Durch den Spike geklärt', v: '2', s: 'Kosten im Server, Pfadschutz' },
@@ -527,8 +551,8 @@ function critique() {
 
 /* ---------- 8 ---------- */
 function decision() {
-  return tb(10, 'Entscheidungsvorlage', 'Zwei Beschlüsse: der Umfang und der Zugang zu Claude. Die Seite legt keine Antwort nahe; die Kriterien gewichtet das Team.',
-    [{ k: 'Beschluss 1', v: 'Umfang', s: 'nur BAföG, nur Berlin?' }, { k: 'Beschluss 2', v: 'Zugang', s: 'A, B, C oder D' },
+  return tb(10, 'Entscheidungsvorlage', 'Für den Zugang hat das Team die direkte Claude-API gewählt. Diese Kriterien lagen dem Vergleich zugrunde.',
+    [{ k: 'Beschluss 1', v: 'Umfang', s: 'nur BAföG, nur Berlin?' }, { k: 'Beschluss 2', v: 'Zugang', s: 'A · direkte Claude-API' },
      { k: 'API-Budget', v: '10 € / Monat', s: 'reicht für jeden Weg' }, { k: 'Demo-Freeze', v: '02.01.', s: 'Präsentation 05.01.' }])
   + `<section class="sec">${secH('Fragen, die die Wahl entscheiden')}
     <table class="stack"><thead><tr><th>Frage</th><th>Spricht eher für</th></tr></thead><tbody>
@@ -546,7 +570,7 @@ function decision() {
       <tr><td>Nutzungsbedingungen stw.berlin prüfen, sonst Vorlage von Hand pflegen</td><td>alle Wege</td><td>23.12.</td><td>Entscheidung steht in PROJECT.md</td></tr>
       <tr><td>Phase 2 planen (/gsd-plan-phase 2) passend zum gewählten Weg</td><td>alle Wege</td><td>21.12.</td><td>PLAN.md geprüft</td></tr>
       <tr><td>MCP über GSD in main übernehmen, Schutzregel ändern</td><td>B, D</td><td>nach Beschluss</td><td>Tests grün, Review durch</td></tr>
-      <tr><td>Phase-1-Abnahme abschließen (README-Test)</td><td>alle Wege</td><td>21.12.</td><td>01-UAT.md vollständig</td></tr>
+      <tr><td>Phase-1-Abnahme abgeschlossen (README bestätigt)</td><td>alle Wege</td><td>21.12.</td><td>01-UAT.md vollständig</td></tr>
     </tbody></table>
     <p class="note">„Wer“ trägt das Team in der Runde ein.</p></section>`;
 }

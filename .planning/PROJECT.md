@@ -2,11 +2,17 @@
 
 ## Was das ist
 
-Behörden-Lotse ist eine deutschsprachige Web-App, die Studierende in Berlin vom ersten Brief bis zum Ziel durch ihren BAföG-Vorgang begleitet. Eine Studierende lädt einen Behördenbrief hoch; die App liest ihn automatisch und schlägt eine Zusammenfassung, die zuständige Behörde, das Ziel und den nächsten Meilenstein vor, jeweils geprüft gegen kuratierte amtliche Berliner Quellen. Die Studierende bestätigt oder korrigiert jeden Vorschlag mit einem Klick. Jede Bestätigung oder Korrektur ist ein Lernereignis, und ein Lern-Dashboard zeigt, ob der Agent messbar besser wird.
+Behörden-Lotse ist eine deutschsprachige Web-App für Studierende in Berlin. Heute erklärt sie einzelne Briefe, liest Absender, Aufgabe und Frist aus und bietet für gespeicherte Briefe eine Übersicht und einen Kalenderexport. Studierende entscheiden pro Brief über Senden, Speichern und Lernen. Mit Lernfreigabe können sie Felder korrigieren, damit ähnliche Briefe von diesen Beispielen profitieren können.
 
 ## Kernwert
 
-Ein Brief geht rein, und die Studierende bekommt einen richtigen, mit Quelle belegten nächsten Schritt in ihrem BAföG-Vorgang, von ihr bestätigt; jede Bestätigung macht den Agenten messbar besser.
+**Unser Produktziel:** Auch beim zweiten oder dritten Schreiben kann die Studentin beantworten: „Was ist in meinem Antrag noch offen, bis wann und welcher Brief belegt das?“ Ein frei nutzbarer Claude-Chat kann Briefe ebenfalls erklären und vergleichen. Unsere USP-Hypothese ist, dass eine bestätigte, dauerhaft auffindbare Vorgangsübersicht den Aufwand und die Fehler beim Nachverfolgen senkt.
+
+**Geplanter Ablauf:** Die App schlägt Behörde, Ziel und Zuordnung zum bestehenden Vorgang vor. Die Studentin prüft oder korrigiert sie. Jede offene Aufgabe und Frist verweist auf den auslösenden Brief und die passende Textstelle. Allgemeine Hinweise zum nächsten Schritt verweisen auf eine kuratierte amtliche Quelle. Bestätigt die Studentin „abgeschickt“, bleibt die Antwort des Amts offen. Erst ein entsprechendes Folgeschreiben belegt, was das Amt akzeptiert hat.
+
+**Maßstab für die Planung:** Bei jeder neuen Funktion benennen wir, welche der drei Fragen sie leichter beantwortet und wie wir das prüfen. Verbesserte Genauigkeit oder Zeitersparnis berichten wir erst nach einem Vergleich.
+
+**Abschlusstest auf GitHub:** Unsere zwei Kolleginnen holen denselben gekennzeichneten Projektstand von GitHub und starten die App lokal. Jede bearbeitet zwei vergleichbare Fälle mit erfundenen Briefen, einmal in der App und einmal im Claude-Chat mit freien Rückfragen. Die Reihenfolge ist gegensätzlich. In jedem Fall fordert das Amt zwei Nachweise und bestätigt später nur einen. Wir vergleichen zuerst offene Aufgabe, Frist und Belegstelle mit der vorbereiteten Musterlösung, danach Bearbeitungszeit und nötige Rückfragen. Die Ergebnisse sind zwei interne Beobachtungen. Ein ausbleibender Vorteil wird ebenfalls dokumentiert.
 
 ## Anforderungen
 
@@ -60,7 +66,8 @@ Ein Brief geht rein, und die Studierende bekommt einen richtigen, mit Quelle bel
 
 ## Kontext
 
-- Capstone-Projekt (USW Capstone, HTW Berlin), Team aus vier Personen. Project Review I war am 15.12.2026; die Fortschrittspräsentation ist am **05.01.2027** und wird bewertet nach Problem/Idee, erreichten Zielen, Belegen, Entscheidungen, Änderungen/Grenzen und nachprüfbaren nächsten Schritten.
+- Capstone-Projekt (USW Capstone, HTW Berlin) mit drei Teammitgliedern. Zwei Teammitglieder stehen als Testerinnen zur Verfügung. Sie können BAföG-Beispiele durchspielen und rückmelden, ob Aufgabe, Frist und nächster Schritt verständlich sind.
+- Project Review I war am 15.12.2026; die Fortschrittspräsentation ist am **05.01.2027** und wird bewertet nach Problem/Idee, erreichten Zielen, Belegen, Entscheidungen, Änderungen/Grenzen und nachprüfbaren nächsten Schritten.
 - Die Codebasis begann als BriefBuddy (Einzelbrief verstehen, mit selbstverbessernder Extraktion). Ein nicht eingecheckter Pilot zur Wohnsitz-Anmeldung (`services.py`, `mcp_server.py`) hat gezeigt, dass Web-App und MCP-Server dieselbe Funktion nutzen können; er wird entfernt.
 - Aktuelle Belege: 12 erfundene Briefe von sechs Behörden; Baseline v0 bei rund 92 % richtigen Feldern mit Gedächtnis gegenüber 75 % ohne; 100 % Fristen erkannt; rund 0,03 Cent pro Brief.
 - Bekannte Probleme (`.planning/codebase/CONCERNS.md`): Einwilligungs-Fehler in `correct.py`; Dreifach-Speicherung (SQLite, JSONL, JSON) kann auseinanderlaufen; Schwärzung übersieht freistehende Namen und passiert erst nach der Bilderkennung; Server bearbeitet nur eine Anfrage gleichzeitig; keine Trennung nach Nutzer:innen.
