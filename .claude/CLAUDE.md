@@ -2,6 +2,12 @@
 
 Antworten, Planungsdokumente, Oberfläche und Doku sind auf Deutsch. Code und Bezeichner bleiben auf Englisch.
 
+## Gegenseitiges Review beim Sitzungsstart
+
+Codex und Claude Code dürfen beim ersten Arbeitsschritt jeder frischen Sitzung den von der jeweils anderen KI übergebenen Code prüfen und bei belegbarem Nutzen refaktorieren. Maßstab sind das Produktziel in `.planning/PROJECT.md`, der aktuelle GSD-Auftrag und das beobachtbare Verhalten. Beide lesen die letzte Übergabe im gemeinsamen Projektgedächtnis und prüfen Branch, Commits und Arbeitsbaum. Bei parallelen Sitzungen bearbeiten sie getrennte Aufgaben oder Worktrees und lassen laufende Änderungen der anderen Sitzung unangetastet.
+
+Bewerte neutral, kritisch und ehrlich, unabhängig von der Urheberschaft. Nenne für jeden wesentlichen Befund die konkrete Stelle, Auswirkung und Belege. Kennzeichne Unsicherheit. Ergibt sich kein begründeter Änderungsbedarf, genügt dieser Befund. Für eine Änderung gelten der bestehende GSD-Ablauf und die Superpowers-Regeln: Verhalten beim Refactoring durch Tests absichern, bei einer Fehlerkorrektur zuerst den Fehler mit einem Test zeigen und das Ergebnis frisch verifizieren. Befunde, Änderungen und offene Punkte im gemeinsamen Projektgedächtnis übergeben.
+
 ## Workflow: GSD steuert, Superpowers sorgt für Disziplin
 
 Zwei Skill-Systeme arbeiten zusammen. Damit nichts doppelt läuft, hat jedes eine klare Rolle.

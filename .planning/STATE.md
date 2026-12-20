@@ -4,10 +4,10 @@ current_phase: 2
 current_phase_name: Brief, Behörde, Ziel und Karte
 status: planning
 stopped_at: Phase 01 complete, ready to plan Phase 2
-last_updated: "2026-12-20T21:49:25.976Z"
+last_updated: "2026-12-20T22:15:42.529Z"
 last_activity: 2026-12-20
 last_activity_desc: Phase 01 complete, transitioned to Phase 2
-state_head: 4fd5c3407d1dd75f71bc0d2a39209beb79dcdb06
+state_head: 7e171ae5ad3e1835ecce3381407ac9dd1cc60a27
 progress:
   total_phases: 4
   completed_phases: 1
@@ -110,6 +110,12 @@ None yet.
 - [Phase 3] Nutzungsbedingungen von bafög.de und studierendenWERK BERLIN klären (Teamentscheidung); wer gibt Quellenänderungen fachlich frei
 - [Phase 4] Aufbewahrung beim Modellanbieter bestätigen; AI-Act-Fristen vor jeder Nennung auf EUR-Lex prüfen
 - [Dokumente] REQUIREMENTS.md und das gemeinsame Gedächtnis nannten 41 v1-Anforderungen, tatsächlich sind es 40 (7 + 5 + 5 + 4 + 4 + 6 + 7 + 2); in REQUIREMENTS.md korrigiert
+
+### Quick Tasks Completed
+
+| # | Description | Date | Commit | Directory |
+|---|-------------|------|--------|-----------|
+| 261220-w7x | Zweiter synthetischer BAföG-Vergleichsfall | 2026-12-20 | 7e171ae | [261220-w7x-zweiter-synthetischer-bafoeg-vergleichsf](./quick/261220-w7x-zweiter-synthetischer-bafoeg-vergleichsf/) |
 
 ## Deferred Items
 
