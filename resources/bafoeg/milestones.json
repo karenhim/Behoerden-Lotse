@@ -1,0 +1,61 @@
+[
+  {
+    "id": "M1",
+    "title": "Zuständiges BAföG-Amt finden",
+    "description": "Suche deine Hochschule in der BAföG-Liste des studierendenWERKs Berlin. Dort siehst du, ob das Berliner Amt sie betreut.",
+    "source_id": "hochschulen",
+    "quote": "Das sind alle Hochschulen, die unser BAföG-Amt betreut."
+  },
+  {
+    "id": "M2",
+    "title": "Erstantrag stellen",
+    "description": "Für deinen ersten Antrag kannst du BAföG Digital nutzen. Öffne das Antragsportal über den Link des Berliner Amts.",
+    "source_id": "erstantrag",
+    "quote": "Hier geht es zum BAföG Antrag auf BAföG digital",
+    "portal_url": "https://bafoeg-digital.de/"
+  },
+  {
+    "id": "M3",
+    "title": "Nachweise nachreichen",
+    "description": "Für Unterlagen zu deinem Antrag öffne das Berliner Upload-Portal. Gib deine Amt-Förderungsnummer an. Fehlt sie noch, verwende die Telenummer von Formblatt 1, 3 oder 9 deines Online-Antrags.",
+    "source_id": "nachweise",
+    "quote": "Wenn Sie noch keine Amt-Förderungsnummer haben, geben Sie die Telenummer von Formblatt 1, Formblatt 3 oder Formblatt 9 Ihres Online-Antrages an:",
+    "portal_url": "https://www.bafoeg-berlin.de/BAfoeGOnline/ABAfoeG/UploadPortalView.aspx"
+  },
+  {
+    "id": "M4",
+    "title": "Bescheid lesen",
+    "description": "Lies im Bescheid nach, wie das Amt über deinen Antrag entschieden hat.",
+    "source_id": "bescheid",
+    "quote": "Die Entscheidung ist dem Antragsteller schriftlich oder elektronisch mitzuteilen (Bescheid)."
+  },
+  {
+    "id": "M5",
+    "title": "Änderungen mitteilen",
+    "description": "Teile dem BAföG-Amt unverzüglich mit, wenn sich etwas ändert, das für deine Förderung wichtig ist oder zu dem du für die Förderung Angaben gemacht hast.",
+    "source_id": "aenderungen",
+    "quote": "Änderungen in den Verhältnissen, die für die Leistung erheblich sind oder über die im Zusammenhang mit der Leistung Erklärungen abgegeben worden sind, unverzüglich mitzuteilen,"
+  },
+  {
+    "id": "M6",
+    "title": "Leistungsnachweis vorbereiten",
+    "description": "Ab dem fünften Fachsemester prüft das Amt in der Regel deinen Studienfortschritt. Kläre mit dem Amt, ob eine spätere Vorlage für dich möglich ist.",
+    "source_id": "leistungsnachweis",
+    "quote": "Ab dem fünften Fachsemester wird BAföG-Förderung nur nach einer Leistungsüberprüfung gezahlt."
+  },
+  {
+    "id": "M7",
+    "title": "Folgeantrag stellen",
+    "description": "Schau im Bescheid nach, wann dein Bewilligungszeitraum endet. Möchtest du weiter BAföG erhalten, stelle den Folgeantrag vor Ablauf des Zeitraums. Dafür kannst du BAföG Digital nutzen.",
+    "source_id": "folgeantrag",
+    "quote": "Zwei Monate vor Ablauf des Bewilligungszeitraumes solltest du dann einen neuen Förderungsantrag stellen.",
+    "portal_url": "https://bafoeg-digital.de/"
+  },
+  {
+    "id": "M8",
+    "title": "Nach dem Studium die Rückzahlung im Blick behalten",
+    "description": "Wenn du ein BAföG-Darlehen erhalten hast, halte nach dem Studium deine Adresse beim Bundesverwaltungsamt aktuell. So erreicht dich der Darlehensbescheid.",
+    "source_id": "foerderungsende",
+    "quote": "dem Bundesverwaltungsamt jeweils deine aktuelle Adresse mitzuteilen."
+  }
+]
