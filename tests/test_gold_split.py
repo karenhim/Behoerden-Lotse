@@ -80,3 +80,27 @@ def test_freeze_detects_changes(change, isolated):
         split["letters"][0]["subset"] = "holdout"
     with pytest.raises(AssertionError):
         check_freeze(rows, split)
+
+
+def test_upload_identity_uses_only_complete_text_and_manifest(isolated, monkeypatch):
+    from importlib.util import find_spec
+
+    assert find_spec("bafoeg_holdout"), "Produktfilter für reservierte Uploads fehlt"
+    import bafoeg_holdout
+
+    rows = {r["id"]: r["text"] for r in records()}
+    renamed = isolated / "neuer-upload-447.txt"
+    renamed.write_text(unicodedata.normalize("NFD", rows["E1"]).replace(" ", "\t"), "utf-8")
+    uploaded_text = renamed.read_text("utf-8")
+    read_text = Path.read_text
+
+    def only_manifest(path, *args, **kwargs):
+        assert path == DATA / "split.json", f"Unerwartete Datenquelle: {path}"
+        return read_text(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "read_text", only_manifest)
+    assert bafoeg_holdout.is_holdout(uploaded_text)
+    assert bafoeg_holdout.is_holdout(rows["E1-T"])
+    assert rows["D1"][:40] == rows["E1"][:40]
+    assert not bafoeg_holdout.is_holdout(rows["D1"])
+    assert not bafoeg_holdout.is_holdout(rows["E1"] + " Weitere Unterlage.")
