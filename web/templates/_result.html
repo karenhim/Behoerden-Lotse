@@ -1,5 +1,27 @@
 <section class="result">
   <h2>Ergebnis</h2>
+  <p class="ki-hinweis"><strong>KI-generiert – bitte Original prüfen</strong></p>
+{% if prediction.evidence is defined %}
+  {% set card = prediction.evidence %}
+  {% macro field(label, entry, missing) %}
+    <dt>{{ label }}</dt>
+    <dd>{% if entry %}{{ entry.value }} <blockquote>{{ entry.quote }}</blockquote>{% else %}{{ missing }}{% endif %}</dd>
+  {% endmacro %}
+  <dl>
+    {{ field("Absender", card.sender, "Kein Absender belegt") }}
+    {{ field("Ziel", card.goal, "Kein Ziel belegt") }}
+    {{ field("Briefdatum", card.letter_date, "Kein Briefdatum belegt") }}
+  </dl>
+  <h3>Aufgaben und Fristen</h3>
+  {% for task in card.tasks %}
+  <dl>
+    {{ field("Aufgabe", task.action, "Keine Aufgabe belegt") }}
+    {{ field("Frist", task.deadline, "Keine Frist gefunden") }}
+  </dl>
+  {% else %}
+  <p>Keine offene Aufgabe belegt. Keine Frist gefunden.</p>
+  {% endfor %}
+{% else %}
   <dl>
     <dt>Absender</dt>
     <dd>{{ prediction.sender }}</dd>
@@ -10,6 +32,7 @@
     <dt>Brieftyp</dt>
     <dd>{{ letter_type }}</dd>
   </dl>
+{% endif %}
   <p class="explanation">{{ explanation.text }}</p>
   <p class="ki-hinweis"><strong>{{ explanation.label }}</strong></p>
 {% if saved and prediction.deadline %}

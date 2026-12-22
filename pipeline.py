@@ -26,7 +26,7 @@ def analyze(path, harness, llm, memory, language=None):
     """Read -> mask -> extract -> explain. Pure: no files written, no database writes."""
     started = time.time()
     masked = mask(read_letter(path, llm))
-    pred, info = extract(masked, harness, llm, memory)
+    pred, info = extract(masked, harness, llm, memory, review_card=True)
     explanation, explain_usage = explain(masked, pred, llm, language)
     usage = info["usage"] + [explain_usage]
 
@@ -35,7 +35,7 @@ def analyze(path, harness, llm, memory, language=None):
         "created_at": time.strftime("%Y-%m-%dT%H:%M:%S"),
         "harness_version": harness.version,
         "letter_type": pred["letter_type"],
-        "prediction": {f: pred[f] for f in FIELDS},
+        "prediction": {f: pred[f] for f in (*FIELDS, "evidence") if f in pred},
         "confidence": pred["confidence"],
         "explanation": explanation,
         "examples_used": info["examples"],

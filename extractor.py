@@ -37,6 +37,51 @@ SCHEMA = {
 }
 
 
+def _object(**fields):
+    return {"type": "object", "properties": fields, "required": list(fields),
+            "additionalProperties": False}
+
+
+_TEXT = {"type": "string"}
+_CANDIDATE = {"anyOf": [_object(value=_TEXT, quote=_TEXT), {"type": "null"}]}
+_EVIDENCE = _object(sender=_CANDIDATE, goal=_CANDIDATE, letter_date=_CANDIDATE,
+                    tasks={"type": "array", "items": _object(action=_CANDIDATE, deadline=_CANDIDATE)})
+CARD_SCHEMA = _object(**SCHEMA["properties"], evidence=_EVIDENCE)
+CARD_PROMPT = """
+For the German review card, fill evidence from this letter only. For each value copy a
+unique verbatim quote including its context. Use null when unsupported. For sender and
+action copy the value verbatim from the quote. Include one task per outstanding document
+or action. Pair each with its own deadline only when explicitly applicable. Include the
+deadline cue and date in the quote. Dates use YYYY-MM-DD. Distinguish the issuing date
+from a reference to an earlier letter. For a BAföG application propose the goal
+"BAföG-Förderung erhalten" with a supporting passage. Otherwise describe the evidenced
+goal in German. Write all values for the card in German."""
+
+
+def _located(text, candidate, role):
+    if not candidate:
+        return None
+    quote, value = candidate["quote"], candidate["value"]
+    start = text.find(quote)
+    if not value.strip() or not quote.strip() or start < 0 or text.find(quote, start + 1) >= 0:
+        return None
+    if role in {"sender", "action"} and value not in quote:
+        return None
+    return {"value": value, "role": role, "start": start, "end": start + len(quote),
+            "quote": text[start:start + len(quote)]}
+
+
+def card_evidence(text, evidence):
+    card = {role: _located(text, evidence[role], role) for role in ("sender", "goal", "letter_date")}
+    card["tasks"] = []
+    for task in evidence["tasks"]:
+        action = _located(text, task["action"], "action")
+        if action:
+            card["tasks"].append({"action": action,
+                                  "deadline": _located(text, task["deadline"], "deadline")})
+    return card
+
+
 def rules_block(rules):
     if not rules:
         return ""
@@ -69,7 +114,7 @@ def _within_cap(llm, model, system, messages, cap):
     return llm.count_tokens(model=model, system=system, messages=messages) <= cap
 
 
-def extract(letter_text, harness, llm, memory=None, exclude_source=None):
+def extract(letter_text, harness, llm, memory=None, exclude_source=None, *, review_card=False):
     """Returns (prediction, info). prediction has sender/deadline/action/letter_type/confidence.
     info has the examples used, token usage and whether the cap was exceeded."""
     model = CONFIG["models"]["extraction"]
@@ -79,17 +124,23 @@ def extract(letter_text, harness, llm, memory=None, exclude_source=None):
     if harness.use_memory and memory is not None:
         examples = memory.search(letter_text, k=harness.k, exclude_source=exclude_source)
 
-    system = harness.extraction_prompt
+    system = harness.extraction_prompt + (CARD_PROMPT if review_card else "")
     messages = build_messages(harness, letter_text, examples)
     while examples and not _within_cap(llm, model, system, messages, cap):
         examples = examples[:-1]
         messages = build_messages(harness, letter_text, examples)
     over_cap = not examples and not _within_cap(llm, model, system, messages, cap)
 
-    reply = llm(model=model, system=system, messages=messages, max_tokens=2000,
-                effort="low", schema=SCHEMA, purpose="extraction")
+    reply = llm(model=model, system=system, messages=messages, max_tokens=4000 if review_card else 2000,
+                effort="low", schema=CARD_SCHEMA if review_card else SCHEMA, purpose="extraction")
     pred = reply.data
     pred["deadline"] = normalize_date(pred.get("deadline"))
+    if review_card and "evidence" in pred:
+        card = pred["evidence"] = card_evidence(letter_text, pred["evidence"])
+        first = next(iter(card["tasks"]), {})
+        pred["sender"] = (card["sender"] or {}).get("value", "")
+        pred["action"] = first.get("action", {}).get("value", "")
+        pred["deadline"] = (first.get("deadline") or {}).get("value")
     pred["confidence"] = {f: max(0.0, min(1.0, float(pred["confidence"].get(f, 0))))
                           for f in FIELDS}
     info = {
