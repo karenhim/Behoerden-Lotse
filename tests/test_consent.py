@@ -82,6 +82,21 @@ def test_learn_without_store_is_forced_off(lotse, letter_file):
     assert result["consent"]["learn"] is False
 
 
+def test_unconsented_binary_body_is_rejected_before_tempfile_or_model(web, tmp_path, monkeypatch):
+    import tempfile
+
+    upload_dir = tmp_path / "uploads"
+    upload_dir.mkdir()
+    monkeypatch.setattr(tempfile, "tempdir", str(upload_dir))
+    status, _, _ = web.request("POST", "/api/letters?learn=1", body=b"unique-private-bytes",
+                               headers={"X-Filename": "brief.jpg"})
+    assert status == 400
+    assert web.lotse.llm.calls == []
+    assert list(upload_dir.iterdir()) == []
+    assert count(web.lotse, "letter") == 0
+    assert b"unique-private-bytes" not in db_bytes(web.lotse)
+
+
 def test_schema_rejects_learn_without_store(lotse):
     with pytest.raises(sqlite3.IntegrityError):
         insert_letter(lotse.conn, consent_store=0, consent_learn=1)

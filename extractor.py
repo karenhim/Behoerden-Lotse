@@ -9,6 +9,8 @@ If the prompt is over the per-letter token cap, retrieved examples are dropped
 first. The letter itself is never cut.
 """
 import json
+import re
+from datetime import date
 
 from config import CONFIG
 from grader import normalize_date
@@ -67,18 +69,75 @@ def _located(text, candidate, role):
         return None
     if role in {"sender", "action"} and value not in quote:
         return None
-    return {"value": value, "role": role, "start": start, "end": start + len(quote),
+    return {"value": value, "role": role, "start": start, "stop": start + len(quote),
             "quote": text[start:start + len(quote)]}
+
+
+_MONTHS = "Januar Februar März April Mai Juni Juli August September Oktober November Dezember".split()
+_DATE = re.compile(r"\b(?:\d{4}-\d{2}-\d{2}|\d{1,2}\.\s*(?:\d{1,2}\.|"
+                   + "|".join(_MONTHS) + r")\s*\d{4})\b", re.I)
+_DUE_CUE = re.compile(r"(?:\bbis(?:\s+(?:zum|spätestens))?|\bspätestens(?:\s+am)?|"
+                      r"\b(?:Abgabe)?frist\s*:)\s*$", re.I)
+_BOUNDARY = re.compile(r"\n|;|(?<!\d)[.!?]\s+")
+
+
+def _quoted_date(entry):
+    dates = _DATE.findall(entry["quote"])
+    if len(dates) != 1:
+        return None
+    raw = dates[0]
+    for month, name in enumerate(_MONTHS, 1):
+        if name.casefold() in raw.casefold():
+            day, year = re.split(name, raw, flags=re.I)
+            try:
+                return date(int(year), month, int(day.strip().rstrip("."))).isoformat()
+            except ValueError:
+                return None
+    return normalize_date(raw.replace(" ", ""))
+
+
+def _verified_deadline(text, action, deadline):
+    if not deadline or _quoted_date(deadline) != deadline["value"]:
+        return None
+    quote = deadline["quote"]
+    before_date = quote[:_DATE.search(quote).start()]
+    if not _DUE_CUE.search(before_date):
+        return None
+    date_pos = deadline["start"] + len(before_date)
+    # The action and due date must belong to the same instruction. Separate
+    # sentences, list items and clauses can impose different dates.
+    start = max((m.end() for m in _BOUNDARY.finditer(text, 0, date_pos)), default=0)
+    end = _BOUNDARY.search(text, date_pos)
+    stop = end.start() if end else len(text)
+    if len(_DATE.findall(text[start:stop])) != 1:
+        return None
+    action_pos = action["start"] + action["quote"].index(action["value"])
+    if start <= action_pos < stop:
+        return deadline
+    # A shared deadline can follow an immediately preceding numbered list.
+    if re.search(r"\b(?:beide[n]?|alle)\s+(?:Unterlagen|Nachweise|Dokumente)\b", before_date, re.I):
+        preceding_list = re.search(r"(?:^[ \t]*\d+[.)][ \t]+[^\n]+\n)+\s*\Z", text[:start], re.M)
+        if preceding_list and preceding_list.start() <= action_pos < start:
+            return deadline
+    return None
 
 
 def card_evidence(text, evidence):
     card = {role: _located(text, evidence[role], role) for role in ("sender", "goal", "letter_date")}
+    issued = card["letter_date"]
+    if issued:
+        start = text.rfind("\n", 0, issued["start"]) + 1
+        line = text[start:].split("\n", 1)[0].strip()
+        header = re.fullmatch(r"(?:(?:Brief)?Datum\s*:\s*|[\w -]+,\s*(?:den\s+)?)?"
+                              + _DATE.pattern, line, re.I)
+        if not header or _quoted_date(issued) != issued["value"]:
+            card["letter_date"] = None
     card["tasks"] = []
     for task in evidence["tasks"]:
         action = _located(text, task["action"], "action")
         if action:
-            card["tasks"].append({"action": action,
-                                  "deadline": _located(text, task["deadline"], "deadline")})
+            due = _located(text, task["deadline"], "deadline")
+            card["tasks"].append({"action": action, "deadline": _verified_deadline(text, action, due)})
     return card
 
 
