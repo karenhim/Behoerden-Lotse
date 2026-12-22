@@ -75,7 +75,26 @@ Plans:
   3. Die App schlägt die Behörde aus der festen Berliner Liste vor (mit „Nicht in der Liste“) und ein vorhandenes oder neues Ziel; die Studierende bestätigt oder wählt anders, und die Karte erscheint danach in der Behördenübersicht unter Behörde, Ziel, Meilenstein und Briefkarte mit Aufgaben und Fristen, wobei die Meilensteine aus der kuratierten BAföG-Vorlage (M1 bis M8, je Schritt Quell-URL, Abrufdatum und Zitat, von einer zweiten Person fachlich gegengelesen) nur angezeigt werden.
   4. Jede Bestätigung oder Korrektur an Zusammenfassung, Behörde und Ziel wird nur mit Einwilligung als Lernereignis mit Typ (unverändert bestätigt, nach Bearbeitung bestätigt, korrigiert) gespeichert; die Vorschläge liegen serverseitig und der Browser sendet nur das Endergebnis, sodass ein manipulierter Aufruf kein Lernereignis fälschen kann. Der Testteil des Gold-Sets (8 bis 12 erfundene Briefe, ehrlich als klein und synthetisch ausgewiesen) ist eingefroren, bevor Lernereignisse ins Gedächtnis fließen.
   5. Der Demo-Ablauf (hochladen, bestätigen, Behörde, Ziel, Karte in der Übersicht) läuft bei abgeschaltetem Netz mit gespeicherten Antworten und Quellkopien, und ein automatischer Ende-zu-Ende-Test deckt genau diesen Ablauf ab.
-**Plans:** TBD
+**Plans:** 8
+**Wave 1**
+- [ ] 02-01-PLAN.md — Upload und belegte Vorschau
+- [ ] 02-02-PLAN.md — Gold-Set und eingefrorener Testteil
+- [ ] 02-03-PLAN.md — Quellenvorlage und fachliche Zweitprüfung
+
+**Wave 2** *(blocked on Wave 1 completion)*
+- [ ] 02-04-PLAN.md — Datenmigration und gemeinsame Bestätigung
+
+**Wave 3** *(blocked on Wave 2 completion)*
+- [ ] 02-05-PLAN.md — Behördenwahl, Antragswahl und Korrektur
+
+**Wave 4** *(blocked on Wave 3 completion)*
+- [ ] 02-06-PLAN.md — Briefübergreifende Belege und Kalenderexport
+
+**Wave 5** *(blocked on Wave 4 completion)*
+- [ ] 02-07-PLAN.md — Lernereignisse mit Einwilligung
+
+**Wave 6** *(blocked on Wave 5 completion)*
+- [ ] 02-08-PLAN.md — Offline-Demo und Ende-zu-Ende-Prüfung
 **UI hint**: yes
 **Demo-kritisch:** ja
 
