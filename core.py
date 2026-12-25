@@ -918,12 +918,69 @@ class Lotse:
                 raise ConflictError("Die Prüfung wurde inzwischen geändert. Bitte noch einmal "
                                     "prüfen.", self.review_state(letter_id))
             plan = _plan_tasks(letter["masked_text"], original, cleaned)  # D-10, before any write
+            # the stored consent, not anything sent along; never for the frozen test part (T-02-15)
+            learns = letter["consent_learn"] == 1 and not bafoeg_holdout.is_holdout(
+                letter["masked_text"])
+            suggestion = None  # what the form offered as application, before this card changes it
+            if learns:
+                suggestion = self._goal_view(
+                    letter["masked_text"], original["proposal"], None, cleaned["authority"],
+                    (original.get("context") or {}).get("application_id"))["suggestion"]["goal"]
             application_id = self._resolve_application(cleaned, letter_id)
             card_id = self._write_card(letter, draft, original, cleaned, application_id, canonical,
                                        plan)
             self.conn.execute("UPDATE review_draft SET status = 'confirmed', updated_at = ?"
                               " WHERE id = ?", (time.strftime("%Y-%m-%dT%H:%M:%S"), draft["id"]))
+            if learns:  # in the same transaction as the card (T-02-16)
+                self._write_learning_events(letter, draft, card_id, original, cleaned, suggestion)
         return {**self._card_for_letter(letter_id), "already_confirmed": False}
+
+    def _goal_text(self, goal):
+        """The application choice as masked text: its mode and the name of the application."""
+        if goal["mode"] == "existing":
+            row = self.conn.execute("SELECT name FROM application WHERE id = ?",
+                                    (goal["application_id"],)).fetchone()
+            return _dumps({"mode": "existing", "name": _masked(row["name"]) if row else None})
+        if goal["mode"] == "new":
+            return _dumps({"mode": "new", "name": _masked(goal["name"])})
+        return _dumps({"mode": goal["mode"]})
+
+    def _write_learning_events(self, letter, draft, card_id, original, cleaned, suggestion):
+        """One event per reviewed area (summary, authority, goal) of this confirmation (LERN-01).
+
+        Everything comes from the server: the stored original proposal, the acknowledged edits of
+        the draft and the validated end values. The type per area:
+        `corrected` when the end value differs from the original, `confirmed_after_edit` when it
+        equals it but an edit was acknowledged in between, else `confirmed_unchanged`. For the
+        application only a deviation from both the initial and the displayed suggestion counts
+        (the same rule as review_state). Both sides are stored masked; no letter text, quote or
+        photo is part of an event. Must run inside the caller's transaction.
+        """
+        proposal = original["proposal"]
+        edits = _upgrade_edits(json.loads(draft["edits_json"]))
+        goal_before = proposal["goal"] if cleaned["goal"] == proposal["goal"] else suggestion
+        views = {
+            "summary": (_summary_changed(cleaned["summary"], proposal["summary"]),
+                        _summary_text(proposal["summary"]), _summary_text(cleaned["summary"])),
+            "authority": (cleaned["authority"] != proposal["authority"],
+                          _authority_text(proposal["authority"]),
+                          _authority_text(cleaned["authority"])),
+            "goal": (cleaned["goal"] not in (proposal["goal"], suggestion),
+                     self._goal_text(goal_before), self._goal_text(cleaned["goal"])),
+        }
+        now = time.strftime("%Y-%m-%dT%H:%M:%S")
+        for area in AREAS:
+            changed, before, after = views[area]
+            if changed:
+                kind = "corrected"
+            elif edits.get(area, {}).get("touched"):
+                kind = "confirmed_after_edit"
+            else:
+                kind = "confirmed_unchanged"
+            self.conn.execute(
+                "INSERT INTO learning_event (letter_id, card_id, checkpoint, event_type,"
+                " original_masked, final_masked, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                (letter["id"], card_id, area, kind, before, after, now))
 
     def _resolve_application(self, cleaned, letter_id):
         authority = cleaned["authority"]["name"]
@@ -1156,6 +1213,17 @@ def _summary_changed(current, proposal):
         return (summary["sender"], summary["goal"],
                 [(t["ref"], t["action"], t["deadline"]) for t in summary["tasks"]])
     return essence(current) != essence(proposal)
+
+
+def _summary_text(summary):
+    """Sender, goal and per task the action and date, masked, as stored in a learning event."""
+    return _dumps({"sender": _masked(summary["sender"]), "goal": _masked(summary["goal"]),
+                   "tasks": [{"ref": t["ref"], "action": _masked(t["action"]),
+                              "deadline": t["deadline"]} for t in summary["tasks"]]})
+
+
+def _authority_text(authority):
+    return _dumps({"id": authority["id"], "name": _masked(authority["name"])})
 
 
 def _evidence_view(evidence):

@@ -382,7 +382,7 @@ def test_legacy_letter_stays_unreviewed_until_the_review_is_confirmed(legacy_db)
         assert card["tasks"][0]["deadline_basis"] == "unevidenced"
         assert lotse.review_state("aaaaaaaaaa")["status"] == "confirmed"
         assert count(lotse.conn, "corrections") == corrections_before  # old correction untouched
-        assert count(lotse.conn, "learning_event") == 0
+        assert count(lotse.conn, "learning_event") == 3  # the old row carries a learning consent
         assert {r["id"]: r["status"] for r in lotse.overview()} == {"aaaaaaaaaa": "confirmed"}
     finally:
         lotse.close()
