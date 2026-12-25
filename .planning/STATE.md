@@ -2,18 +2,18 @@
 gsd_state_version: "1.0"
 current_phase: 02
 current_phase_name: Brief, Behörde, Ziel und Karte
-current_plan: 7
+current_plan: 8
 status: executing
-stopped_at: Completed 02-06-PLAN.md
-last_updated: "2026-12-25T19:24:16.018Z"
+stopped_at: Completed 02-07-PLAN.md
+last_updated: "2026-12-25T21:12:15.400Z"
 last_activity: 2026-12-25
 last_activity_desc: Phase 01 complete, transitioned to Phase 2
-state_head: 30deef45143996343c725b9f2e8d30f88e89922c
+state_head: f4d588c5816896ec5108b30d4fb2ff839b642cbb
 progress:
   total_phases: 4
   completed_phases: 1
   total_plans: 19
-  completed_plans: 17
+  completed_plans: 18
   percent: 25
 ---
 
@@ -29,7 +29,7 @@ See: .planning/PROJECT.md (updated 2026-12-18)
 ## Current Position
 
 Phase: 02 (Brief, Behörde, Ziel und Karte) — EXECUTING
-Current Plan: 7
+Current Plan: 8
 Total Plans in Phase: 8
 Status: Ready to execute
 Last activity: 2026-12-25 — 02-03 abgeschlossen (Fachfreigabe M1–M8 durch Karen)
@@ -73,6 +73,7 @@ Progress: [███░░░░░░░] 25%
 | Phase 02 P04 | 18min | 3 tasks | 13 files |
 | Phase 02 P05 | 22min | 2 tasks | 11 files |
 | Phase 02 P06 | 27min | 3 tasks | 13 files |
+| Phase 02 P07 | 35min | 2 tasks | 9 files |
 
 ## Accumulated Context
 
@@ -108,6 +109,7 @@ Aktuelle Entscheidungen für die Arbeit:
 - [Phase 02]: 02-05: Behörde aus fester Liste (5 Einträge), Antragsname mit Semester nur bei eindeutigem Beleg, widersprüchliches Datum wird abgewiesen statt unbelegt gespeichert — Umsetzung der Phase-2-Entscheidungen
 - [Phase 02]: 02-06: Übersicht zeigt offene Aufgabe, Frist und beide Briefzitate; Quellen nur bei passender Freigabe-SHA; Kalender nur aus bestätigten, belegten Fristen — USP Phase 2
 - [Phase 02]: Keine Migration 003: Nachträglich aktualisierte Frist bleibt ohne gezieltes Hinzufügen ein unbestätigter Vorschlag; Folgeaufgabe nach Phase 2 — Entscheidung Karen 2026-12-25, demo-sicher, keine weitere Einbahnstraßen-Änderung
+- [Phase 02]: 02-07: Drei Lernereignisse je Bestätigung (Zusammenfassung, Behörde, Ziel) nur mit Lernfreigabe und nicht für den eingefrorenen Testteil; atomar mit der Karte — LERN-01/02
 
 ### Pending Todos
 
@@ -138,6 +140,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-25T19:04:10.855Z
-Stopped at: Completed 02-06-PLAN.md
+Last session: 2026-12-25T21:12:14.588Z
+Stopped at: Completed 02-07-PLAN.md
 Resume file: None
