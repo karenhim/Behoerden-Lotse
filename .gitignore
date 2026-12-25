@@ -13,3 +13,6 @@ traces/
 analysis/
 comparisons/
 dashboard/
+
+# Persönliche Claude-Code-Einstellungen
+.claude/settings.local.json
