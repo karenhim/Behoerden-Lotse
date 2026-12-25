@@ -263,3 +263,27 @@ def test_correct_cli_reports_that_a_reserved_letter_is_not_learned(lotse, letter
     out = capsys.readouterr().out
     assert core.RESERVED_MESSAGE in out and "Gespeichert" not in out
     assert rows_of(lotse, "corrections") == 0
+
+
+def test_reserved_letter_gets_a_card_but_no_learning_event(lotse, letter_file):
+    letter_id = stored_text(lotse, letter_file, texts()["E1"])
+    values, version = confirm_values(lotse, letter_id)
+    values["summary"]["tasks"][0]["action"] = "Formblatt 3 per Post senden"  # even a correction
+    lotse.confirm_letter(letter_id, values, version)
+    assert rows_of(lotse, "confirmed_card") == 1
+    assert rows_of(lotse, "learning_event") == 0 and rows_of(lotse, "corrections") == 0
+
+
+def test_development_letter_with_the_same_beginning_still_yields_three_events(lotse, letter_file):
+    rows = texts()
+    assert rows["D1"][:40] == rows["E1"][:40]
+    reserved = stored_text(lotse, letter_file, rows["E1"])
+    values, version = confirm_values(lotse, reserved)
+    lotse.confirm_letter(reserved, values, version)
+    development = stored_text(lotse, letter_file, rows["D1"])
+    values, version = confirm_values(lotse, development)
+    values["goal"] = {"mode": "new", "name": "Zweiter Antrag"}  # the first letter took the default name
+    lotse.confirm_letter(development, values, version)
+    per_letter = lotse.conn.execute("SELECT letter_id, COUNT(*) FROM learning_event"
+                                    " GROUP BY letter_id").fetchall()
+    assert [tuple(r) for r in per_letter] == [(development, 3)]

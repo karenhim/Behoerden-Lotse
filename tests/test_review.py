@@ -134,10 +134,10 @@ def test_confirming_needs_no_learning_consent_and_writes_no_learning_events(lots
     assert count(lotse.conn, "corrections") == 0
 
 
-def test_learning_consent_does_not_yet_write_learning_events(lotse, stored):
+def test_learning_consent_writes_events_but_never_the_old_correction_memory(lotse, stored):
     state, values = final_values(lotse, stored["id"])
     lotse.confirm_letter(stored["id"], values, state["version"])
-    assert count(lotse.conn, "learning_event") == 0  # first writer is plan 02-07
+    assert count(lotse.conn, "learning_event") == 3  # one per checked area (plan 02-07)
     assert count(lotse.conn, "corrections") == 0
 
 
@@ -419,7 +419,7 @@ def test_existing_core_correction_stays_available_for_core_and_cli_callers(lotse
 
 # --- Behörde und Antrag nachvollziehbar vorschlagen (02-05, D-05 bis D-08) ------------------------
 
-def store(lotse, tmp_path, *, text=None, sender=None, evidence=None, name="brief.txt"):
+def store(lotse, tmp_path, *, text=None, sender=None, evidence=None, name="brief.txt", learn=False):
     """Store one more letter. `sender` renames the sender line, `evidence` replaces the model card."""
     text = ev.LETTER if text is None else text
     proposal = evidence or ev.evidence()
@@ -429,7 +429,7 @@ def store(lotse, tmp_path, *, text=None, sender=None, evidence=None, name="brief
     lotse.llm = ev.Model(proposal, text)
     path = tmp_path / name
     path.write_text(text, encoding="utf-8")
-    return lotse.start_letter(path, send=True, store=True, learn=False)
+    return lotse.start_letter(path, send=True, store=True, learn=learn)
 
 
 def confirm(lotse, letter_id, goal=None):
@@ -1220,3 +1220,232 @@ def test_review_shows_receipt_and_reference_statements_before_confirming(lotse, 
     lotse.llm = ev.Model(ev.evidence(), plain)
     other = lotse.start_letter(first, send=True, store=True)["id"]
     assert lotse.review_state(other)["relations"] == {"receipts": [], "references": []}
+
+
+# --- Lernereignisse je Prüfpunkt (02-07, LERN-01/02/04) -----------------------------------------
+
+AREA_ORDER = ("summary", "authority", "goal")
+UNCHANGED, AFTER_EDIT, CORRECTED = "confirmed_unchanged", "confirmed_after_edit", "corrected"
+OTHER_AUTHORITY = {"id": "sonstige", "name": "Eine andere Stelle"}
+OTHER_GOAL = {"mode": "new", "name": "Etwas ganz anderes"}
+
+
+def events(conn):
+    return {r["checkpoint"]: dict(r) for r in conn.execute("SELECT * FROM learning_event ORDER BY id")}
+
+
+def event_types(conn):
+    return tuple(events(conn)[area]["event_type"] for area in AREA_ORDER)
+
+
+def edit_summary(values):
+    values["summary"]["tasks"][0]["action"] = "Formblatt 3 per Post senden"
+
+
+def edit_authority(values):
+    values["authority"] = deepcopy(OTHER_AUTHORITY)
+
+
+def edit_goal(values):
+    values["goal"] = deepcopy(OTHER_GOAL)
+
+
+EDITS = {"summary": edit_summary, "authority": edit_authority, "goal": edit_goal}
+
+
+def go_and_return(lotse, letter_id, area):
+    """Acknowledge a changed value for `area`, then bring the shown value back to the original."""
+    state, values = final_values(lotse, letter_id)
+    changed = deepcopy(values)
+    EDITS[area](changed)
+    step = lotse.review_letter(letter_id, {area: changed[area]}, state["version"])
+    assert step["touched"][area] is True
+    back = lotse.review_letter(letter_id, {area: values[area]}, step["version"])
+    assert back["current"][area] == state["current"][area] and back["touched"][area] is True
+    return back["version"], values
+
+
+@pytest.mark.parametrize("scenario,expected", [
+    ("untouched", (UNCHANGED, UNCHANGED, UNCHANGED)),
+    ("summary", (CORRECTED, UNCHANGED, UNCHANGED)),
+    ("authority", (UNCHANGED, CORRECTED, UNCHANGED)),
+    ("goal", (UNCHANGED, UNCHANGED, CORRECTED)),
+    ("all", (CORRECTED, CORRECTED, CORRECTED)),
+    ("back-summary", (AFTER_EDIT, UNCHANGED, UNCHANGED)),
+    ("back-authority", (UNCHANGED, AFTER_EDIT, UNCHANGED)),
+    ("back-goal", (UNCHANGED, UNCHANGED, AFTER_EDIT)),
+    ("back-summary-then-corrected", (CORRECTED, UNCHANGED, UNCHANGED)),
+])
+def test_each_area_gets_its_own_type_from_server_original_edits_and_end_values(
+        lotse, stored, scenario, expected):
+    letter_id = stored["id"]
+    if scenario.startswith("back-"):
+        version, values = go_and_return(lotse, letter_id, scenario.split("-")[1])
+    else:
+        state, values = final_values(lotse, letter_id)
+        version = state["version"]
+    if scenario in ("summary", "back-summary-then-corrected"):
+        edit_summary(values)
+    elif scenario in ("authority", "goal"):
+        EDITS[scenario](values)
+    elif scenario == "all":
+        for edit in EDITS.values():
+            edit(values)
+    card = lotse.confirm_letter(letter_id, values, version)
+    rows = events(lotse.conn)
+    assert sorted(rows) == sorted(AREA_ORDER) and count(lotse.conn, "learning_event") == 3
+    assert event_types(lotse.conn) == expected
+    for row in rows.values():
+        assert row["letter_id"] == letter_id and row["card_id"] == card["id"] and row["created_at"]
+    for area, kind in zip(AREA_ORDER, expected):  # unchanged and re-confirmed values equal the original
+        same = rows[area]["original_masked"] == rows[area]["final_masked"]
+        assert same == (kind != CORRECTED), area
+
+
+def test_event_texts_carry_the_masked_before_and_after_of_each_area(lotse, stored):
+    state, values = final_values(lotse, stored["id"])
+    edit_summary(values)
+    edit_authority(values)
+    edit_goal(values)
+    lotse.confirm_letter(stored["id"], values, state["version"])
+    rows = events(lotse.conn)
+    before = json.loads(rows["summary"]["original_masked"])
+    after = json.loads(rows["summary"]["final_masked"])
+    assert before["tasks"][0]["action"] == ev.ACTION and before["tasks"][0]["deadline"] == "2027-04-29"
+    assert after["tasks"][0]["action"] == "Formblatt 3 per Post senden"
+    assert json.loads(rows["authority"]["original_masked"]) == {"id": STW, "name": STW_NAME}
+    assert json.loads(rows["authority"]["final_masked"]) == OTHER_AUTHORITY
+    assert json.loads(rows["goal"]["original_masked"]) == {"mode": "new", "name": SEMESTER_NAME}
+    assert json.loads(rows["goal"]["final_masked"]) == OTHER_GOAL
+    for row in rows.values():  # no letter text, no quote and no draft data travels with the event
+        assert ev.LETTER not in json.dumps(row) and ev.DUE not in json.dumps(row)
+
+
+def test_event_values_are_masked_on_both_sides(lotse, stored):
+    state, values = final_values(lotse, stored["id"])
+    values["summary"]["tasks"][0]["action"] = "Neu, Mail studentin@example.org"
+    values["goal"] = {"mode": "new", "name": "Antrag studentin@example.org"}
+    lotse.confirm_letter(stored["id"], values, state["version"])
+    dump = json.dumps(events(lotse.conn), ensure_ascii=False)
+    assert "studentin@example.org" not in dump and "[E-MAIL]" in dump
+
+
+def test_application_accepted_or_chosen_by_the_student_changes_only_the_goal_event(lotse, stored,
+                                                                                    tmp_path):
+    confirm(lotse, stored["id"])  # creates the application of this semester
+    second = store(lotse, tmp_path, text=ev.LETTER + "\nZweites Schreiben.", learn=True)
+    shown = lotse.review_state(second["id"])
+    assert shown["current"]["goal"]["mode"] == "existing"  # the suggestion is on screen
+    lotse.confirm_letter(second["id"], deepcopy(shown["current"]), shown["version"])
+    rows = [r for r in events(lotse.conn).values() if r["letter_id"] == second["id"]]
+    assert len(rows) == 3 and {r["event_type"] for r in rows} == {UNCHANGED}
+    goal = next(r for r in rows if r["checkpoint"] == "goal")
+    assert json.loads(goal["final_masked"]) == {"mode": "existing", "name": SEMESTER_NAME}
+    assert goal["original_masked"] == goal["final_masked"]  # what was shown is what was confirmed
+
+    third = store(lotse, tmp_path, text=ev.LETTER + "\nDrittes Schreiben.", learn=True)
+    state = lotse.review_state(third["id"])
+    values = deepcopy(state["current"])
+    values["goal"] = deepcopy(OTHER_GOAL)  # deviates from the shown suggestion
+    lotse.confirm_letter(third["id"], values, state["version"])
+    goal = lotse.conn.execute("SELECT * FROM learning_event WHERE letter_id = ? AND"
+                              " checkpoint = 'goal'", (third["id"],)).fetchone()
+    assert goal["event_type"] == CORRECTED
+    assert json.loads(goal["original_masked"]) == {"mode": "existing", "name": SEMESTER_NAME}
+    assert json.loads(goal["final_masked"]) == OTHER_GOAL
+
+
+def test_no_learning_consent_means_no_event_at_all(lotse, tmp_path):
+    result = store(lotse, tmp_path, learn=False)
+    state, values = final_values(lotse, result["id"])
+    edit_summary(values)
+    lotse.confirm_letter(result["id"], values, state["version"])
+    assert count(lotse.conn, "confirmed_card") == 1 and count(lotse.conn, "learning_event") == 0
+
+
+def test_consent_is_read_from_the_stored_row_at_the_moment_of_confirming(lotse, stored):
+    state, values = final_values(lotse, stored["id"])
+    lotse.conn.execute("UPDATE letter SET consent_learn = 0 WHERE id = ?", (stored["id"],))
+    lotse.confirm_letter(stored["id"], values, state["version"])
+    assert count(lotse.conn, "confirmed_card") == 1 and count(lotse.conn, "learning_event") == 0
+
+
+@pytest.mark.parametrize("forged", [
+    lambda v: v.__setitem__("learning_events", [{"checkpoint": "summary"}]),
+    lambda v: v.__setitem__("event_type", "corrected"),
+    lambda v: v.__setitem__("consent_learn", 1),
+    lambda v: v.__setitem__("letter_id", "ffffffffff"),
+    lambda v: v.__setitem__("original", {"summary": {}}),
+    lambda v: v["summary"].__setitem__("event_type", "confirmed_unchanged"),
+    lambda v: v["summary"]["tasks"][0].__setitem__("original", "x"),
+    lambda v: v["authority"].__setitem__("original", {}),
+    lambda v: v["goal"].__setitem__("original", {}),
+])
+def test_browser_fields_for_original_event_type_consent_or_foreign_ids_are_refused(lotse, stored,
+                                                                                    forged):
+    state, values = final_values(lotse, stored["id"])
+    forged(values)
+    with pytest.raises(core.CoreError):
+        lotse.confirm_letter(stored["id"], values, state["version"])
+    assert counts(lotse.conn) == {t: 0 for t in CARD_TABLES}
+    assert count(lotse.conn, "learning_event") == 0
+
+
+def test_identical_repeat_and_double_click_add_no_event_rows(lotse, stored):
+    state, values = final_values(lotse, stored["id"])
+    lotse.confirm_letter(stored["id"], values, state["version"])
+    before = events(lotse.conn)
+    for _ in range(2):
+        again = lotse.confirm_letter(stored["id"], deepcopy(values), state["version"])
+        assert again["already_confirmed"] is True
+    assert events(lotse.conn) == before and len(before) == 3
+
+
+def test_a_competing_different_completion_leaves_the_three_events_alone(lotse, stored, tmp_path):
+    state, values = final_values(lotse, stored["id"])
+    rival = core.Lotse.open(tmp_path / "lotse.db", None)
+    try:
+        lotse.confirm_letter(stored["id"], values, state["version"])
+        before = events(lotse.conn)
+        changed = deepcopy(values)
+        edit_authority(changed)
+        with pytest.raises(core.ConflictError):
+            rival.confirm_letter(stored["id"], changed, state["version"])
+        assert events(rival.conn) == before
+        assert rival.confirm_letter(stored["id"], deepcopy(values), state["version"])
+        assert count(rival.conn, "learning_event") == 3
+    finally:
+        rival.close()
+
+
+def test_a_failure_between_the_events_rolls_card_and_events_back_together(lotse, stored, tmp_path):
+    state, values = final_values(lotse, stored["id"])
+    lotse.conn.execute("CREATE TRIGGER boom BEFORE INSERT ON learning_event"
+                       " WHEN NEW.checkpoint = 'authority' BEGIN SELECT RAISE(ABORT, 'boom'); END")
+    with pytest.raises(sqlite3.IntegrityError, match="boom"):
+        lotse.confirm_letter(stored["id"], values, state["version"])
+    assert lotse.conn.in_transaction is False
+    assert counts(lotse.conn) == {t: 0 for t in CARD_TABLES}
+    assert count(lotse.conn, "learning_event") == 0  # the first event went with the rollback
+    other = db.connect(tmp_path / "lotse.db")
+    try:
+        assert count(other, "learning_event") == 0 and count(other, "confirmed_card") == 0
+    finally:
+        other.close()
+    assert lotse.review_state(stored["id"])["status"] == "draft"
+    lotse.conn.execute("DROP TRIGGER boom")  # the same call works once the defect is gone
+    lotse.confirm_letter(stored["id"], values, state["version"])
+    assert count(lotse.conn, "learning_event") == 3 and count(lotse.conn, "confirmed_card") == 1
+
+
+def test_events_over_http_follow_the_stored_consent_not_the_request(web):
+    upload_fragment(web, learn=True)
+    letter_id, payload = confirm_payload(web)
+    path = f"/api/letters/{letter_id}/confirm"
+    payload["end_values"]["summary"]["tasks"][0]["action"] = "per Post senden"
+    assert post_json(web, path, {**payload, "consent_learn": 0})[0] == 400  # no client consent
+    assert count(web.lotse.conn, "learning_event") == 0
+    assert post_json(web, path, payload)[0] == 200
+    assert post_json(web, path, payload)[0] == 200  # lost answer, same request again
+    assert event_types(web.lotse.conn) == (CORRECTED, UNCHANGED, UNCHANGED)
+    assert count(web.lotse.conn, "learning_event") == 3

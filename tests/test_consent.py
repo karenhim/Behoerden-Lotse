@@ -258,3 +258,31 @@ def test_correct_cli_uses_stored_consent(lotse, letter_file, tmp_path, capsys):
     assert exit_info.value.code == 1
     assert core.LEARN_REQUIRED_MESSAGE in capsys.readouterr().out
     assert count(lotse, "corrections") == 1
+
+
+# --- Lernereignisse: Einwilligungsmatrix der gemeinsamen Bestätigung (02-07) -----------------------
+
+@pytest.mark.parametrize("send,store,learn", list(itertools.product([1], [0, 1], [0, 1])))
+def test_learning_events_follow_the_stored_consent_matrix(lotse, tmp_path, send, store, learn):
+    from copy import deepcopy
+
+    import test_evidence as ev
+    lotse.llm = ev.Model(ev.evidence())
+    path = tmp_path / "brief.txt"
+    path.write_text(ev.LETTER, encoding="utf-8")
+    result = lotse.start_letter(path, send=bool(send), store=bool(store), learn=bool(learn))
+    if not store:  # nothing stored, nothing to confirm, nothing to learn
+        with pytest.raises(core.ConsentError):
+            lotse.confirm_letter(result["id"], {}, 1)
+        assert count(lotse, "learning_event") == 0 and count(lotse, "confirmed_card") == 0
+        return
+    state = lotse.review_state(result["id"])
+    values = deepcopy(state["current"])
+    values["summary"]["tasks"][0]["action"] = "per Post senden"
+    lotse.confirm_letter(result["id"], values, state["version"])
+    assert count(lotse, "confirmed_card") == 1
+    assert count(lotse, "learning_event") == (3 if learn else 0)
+    assert count(lotse, "corrections") == 0  # the old memory is never written by the confirmation
+    kinds = {r[0]: r[1] for r in lotse.conn.execute("SELECT checkpoint, event_type FROM learning_event")}
+    assert kinds == ({"summary": "corrected", "authority": "confirmed_unchanged",
+                      "goal": "confirmed_unchanged"} if learn else {})
