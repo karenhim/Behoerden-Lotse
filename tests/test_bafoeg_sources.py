@@ -96,3 +96,10 @@ def test_change_invalidates_approval(reviewed_copy, filename, key, field):
     path.write_text(json.dumps(data), encoding="utf-8")
     with pytest.raises(AssertionError, match="M3"):
         validate_review(reviewed_copy, require_approval=True)
+
+
+def test_reviewed_wording_for_application_steps():
+    steps = {step["id"]: step for step in read("milestones.json")}
+    assert "über den Link des Berliner Amts" not in steps["M2"]["description"]
+    assert "Das Berliner BAföG-Amt verweist auf dieses Portal." in steps["M2"]["description"]
+    assert "am besten zwei Monate vor Ablauf des Bewilligungszeitraums" in steps["M7"]["description"]

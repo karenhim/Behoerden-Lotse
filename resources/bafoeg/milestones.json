@@ -9,7 +9,7 @@
   {
     "id": "M2",
     "title": "Erstantrag stellen",
-    "description": "Für deinen ersten Antrag kannst du BAföG Digital nutzen. Öffne das Antragsportal über den Link des Berliner Amts.",
+    "description": "Für deinen ersten Antrag kannst du BAföG Digital nutzen. Das Berliner BAföG-Amt verweist auf dieses Portal.",
     "source_id": "erstantrag",
     "quote": "Hier geht es zum BAföG Antrag auf BAföG digital",
     "portal_url": "https://bafoeg-digital.de/"
@@ -46,7 +46,7 @@
   {
     "id": "M7",
     "title": "Folgeantrag stellen",
-    "description": "Schau im Bescheid nach, wann dein Bewilligungszeitraum endet. Möchtest du weiter BAföG erhalten, stelle den Folgeantrag vor Ablauf des Zeitraums. Dafür kannst du BAföG Digital nutzen.",
+    "description": "Schau im Bescheid nach, wann dein Bewilligungszeitraum endet. Möchtest du weiter BAföG erhalten, stelle den Folgeantrag am besten zwei Monate vor Ablauf des Bewilligungszeitraums. Dafür kannst du BAföG Digital nutzen.",
     "source_id": "folgeantrag",
     "quote": "Zwei Monate vor Ablauf des Bewilligungszeitraumes solltest du dann einen neuen Förderungsantrag stellen.",
     "portal_url": "https://bafoeg-digital.de/"

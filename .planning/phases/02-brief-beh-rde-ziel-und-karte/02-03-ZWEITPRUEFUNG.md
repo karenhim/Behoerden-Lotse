@@ -1,12 +1,12 @@
 # Fachliche Zweitprüfung der acht BAföG-Schritte
 
-**Status: ausstehend**
+**Status: freigegeben** von Karen am 2026-12-25. Alle acht Schritte wurden gegen die amtlichen Quellen geprüft, einschließlich der Portalwege. Vor der Freigabe wurden M2 (Text an den direkten Portallink angepasst) und M7 (Empfehlung „zwei Monate vor Ablauf“) korrigiert.
 
 Eine zweite Person im Team prüft jeden Eintrag gegen die verlinkte amtliche Quelle. Stimmen Zuständigkeit, Wiedergabe und gegebenenfalls der Portalweg samt Voraussetzungen? Öffne die Quelle und prüfe, ob das Zitat den Vorschlag trägt. Allgemeine Angaben dürfen keine persönliche Frist versprechen. Bei Abweichungen bitte die ID und die Korrektur nennen. Persönliche Angaben und echte Briefe sind dafür nicht nötig.
 
 Antwortschema: Kürzel, Prüfdatum, Ergebnis je Schritt M1 bis M8. Nur wenn alle acht tatsächlich geprüft wurden und passen, genügt „M1–M8 freigegeben“, einschließlich des Einreichungswegs.
 
-Technische Prüfung: 8 Tests bestanden. Der separat aufgerufene Freigabetest meldet erwartungsgemäß „Fachliche Zweitprüfung ausstehend“.
+Technische Prüfung: 8 Tests bestanden. Der separat aufgerufene Freigabetest ist nach der Freigabe bestanden.
 
 ## M1 · Zuständiges BAföG-Amt finden
 
@@ -18,7 +18,7 @@ Suche deine Hochschule in der BAföG-Liste des studierendenWERKs Berlin. Dort si
 
 ## M2 · Erstantrag stellen
 
-Für deinen ersten Antrag kannst du BAföG Digital nutzen. Öffne das Antragsportal über den Link des Berliner Amts.
+Für deinen ersten Antrag kannst du BAföG Digital nutzen. Das Berliner BAföG-Amt verweist auf dieses Portal.
 
 > Hier geht es zum BAföG Antrag auf BAföG digital
 
@@ -62,7 +62,7 @@ Ab dem fünften Fachsemester prüft das Amt in der Regel deinen Studienfortschri
 
 ## M7 · Folgeantrag stellen
 
-Schau im Bescheid nach, wann dein Bewilligungszeitraum endet. Möchtest du weiter BAföG erhalten, stelle den Folgeantrag vor Ablauf des Zeitraums. Dafür kannst du BAföG Digital nutzen.
+Schau im Bescheid nach, wann dein Bewilligungszeitraum endet. Möchtest du weiter BAföG erhalten, stelle den Folgeantrag am besten zwei Monate vor Ablauf des Bewilligungszeitraums. Dafür kannst du BAföG Digital nutzen.
 
 > Zwei Monate vor Ablauf des Bewilligungszeitraumes solltest du dann einen neuen Förderungsantrag stellen.
 
