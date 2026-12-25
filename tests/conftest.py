@@ -134,3 +134,72 @@ def letter_file(tmp_path, lotse):
         return path
 
     return make
+
+
+LEGACY_PRED = {"sender": "Finanzamt Altbestand", "deadline": "2027-01-15",
+               "action": "Unterlagen senden"}
+
+
+def make_legacy_db(folder):
+    """A real schema-001 database (only 001 applied, user_version 1) with old rows in it.
+
+    Holds a stored letter with a learning correction, an unsaved letter without content,
+    a legacy correction without letter and one cost row. Returns the path.
+    """
+    import json
+    import shutil
+    import sqlite3
+
+    import db
+
+    only_001 = Path(folder) / "only-001"
+    only_001.mkdir(parents=True)
+    shutil.copy(db.MIGRATIONS / "001_init.sql", only_001 / "001_init.sql")
+    path = Path(folder) / "legacy" / "lotse.db"
+    path.parent.mkdir()
+    conn = sqlite3.connect(path, isolation_level=None)
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA journal_mode=WAL")
+    conn.execute("PRAGMA foreign_keys=ON")
+    db.migrate(conn, migrations_dir=only_001)
+    now = "2026-12-19T10:00:00"
+    conn.execute(
+        "INSERT INTO letter (id, created_at, harness_version, consent_send, consent_store,"
+        " consent_learn, consent_at, letter_type, masked_text, pred_json, conf_json,"
+        " explanation_text, explanation_label, examples_json, over_token_cap, tokens, cost_eur,"
+        " seconds, corrected_at) VALUES ('aaaaaaaaaa', ?, 'v0', 1, 1, 1, ?, 'finanzamt',"
+        " 'Finanzamt Altbestand bittet um Unterlagen. Frist: 15.01.2027', ?, '{}', 'Kurz.',"
+        " 'KI-generiert', '[]', 0, 10, 0.001, 1.5, ?)",
+        (now, now, json.dumps(LEGACY_PRED), now))
+    conn.execute(
+        "INSERT INTO letter (id, created_at, harness_version, consent_send, consent_store,"
+        " consent_learn, consent_at, explanation_label, over_token_cap, tokens, cost_eur, seconds)"
+        " VALUES ('bbbbbbbbbb', ?, 'v0', 1, 0, 0, ?, 'KI-generiert', 0, 5, 0.0005, 0.5)",
+        (now, now))
+    conn.execute(
+        "INSERT INTO corrections (source_id, letter_type, masked_text, field, wrong, right,"
+        " created_at, origin, letter_id) VALUES ('user-aaaaaaaaaa', 'finanzamt', 'Text', 'deadline',"
+        " '2027-01-15', '2027-01-20', ?, 'user', 'aaaaaaaaaa')", (now,))
+    conn.execute(
+        "INSERT INTO corrections (source_id, letter_type, masked_text, field, wrong, right,"
+        " created_at, origin) VALUES ('old-1', 'finanzamt', 'Alt', 'sender', 'x', 'y', ?, 'legacy')",
+        (now,))
+    conn.execute(
+        "INSERT INTO usage (ts, purpose, model, input_tokens, output_tokens, cost_eur)"
+        " VALUES (?, 'extraction', 'fake', 100, 20, 0.0001)", (now,))
+    conn.close()
+    return path
+
+
+def snapshot_rows(conn):
+    """Every row of the schema-001 tables plus user_version, comparable before and after."""
+    result = {"user_version": conn.execute("PRAGMA user_version").fetchone()[0]}
+    for table in ("letter", "corrections", "usage"):
+        rows = conn.execute(f"SELECT * FROM {table} ORDER BY 1").fetchall()
+        result[table] = [tuple(r) for r in rows]
+    return result
+
+
+@pytest.fixture
+def legacy_db(tmp_path):
+    return make_legacy_db(tmp_path)

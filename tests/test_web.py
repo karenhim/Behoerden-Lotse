@@ -24,9 +24,10 @@ def test_upload_stores_letter_and_renders_german_result(web):
     row = rows[0]
     assert (row["consent_send"], row["consent_store"], row["consent_learn"]) == (1, 1, 0)
     assert row["consent_at"] is not None and row["masked_text"] is not None
-    assert conn.execute("PRAGMA user_version").fetchone()[0] == 1
+    assert conn.execute("PRAGMA user_version").fetchone()[0] == 2
     tables = {r["name"] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-    assert {"letter", "corrections", "usage"} <= tables
+    assert {"letter", "corrections", "usage", "review_draft", "confirmed_card"} <= tables
+    assert conn.execute("SELECT COUNT(*) FROM confirmed_card").fetchone()[0] == 0  # not confirmed yet
 
 
 def test_refused_send_creates_nothing(web):
@@ -491,8 +492,9 @@ def test_core_overview_without_server(lotse, letter_file):
 
     assert [r["sender"] for r in rows] == ["Amt Zwei", "Amt Eins"]
     assert set(rows[0]) == {"id", "created_at", "letter_type", "sender", "deadline", "action",
-                            "corrected"}
+                            "corrected", "status", "authority", "application"}
     assert rows[0]["deadline"] == "2027-02-01" and rows[0]["corrected"] is False
+    assert rows[0]["status"] == "draft" and rows[0]["application"] is None
     assert rows[0]["id"] == ids["Amt Zwei"]
 
 
