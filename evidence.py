@@ -252,7 +252,8 @@ def _resolve(letter, task, keys, ref, ordered, by_id, entry):
         return info
     entry["deadline_evidence"] = source
     entry["export"] = {"letter_id": target["id"], "task_id": found["id"]}
-    if by_id[target["id"]]["order"] > letter["order"]:  # Erstbrief erst nach dem Folgeschreiben
+    late = by_id[target["id"]]["order"] > letter["order"]  # Erstbrief erst nach dem Folgeschreiben
+    if late and by_id[target["id"]].get("added_for") != wanted:  # nicht gezielt dafür ergänzt
         info["state"] = "suggested"
         entry.update(deadline_state="suggested", suggested_deadline=found["deadline"], export=None)
     else:

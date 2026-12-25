@@ -1,37 +1,181 @@
 {% extends "base.html" %}
 {% block title %}Behördenübersicht · Behörden-Lotse{% endblock %}
+{% macro quote_line(label, entry) %}
+{% if entry %}
+          <p class="beleg">{{ label }} (Schreiben vom {{ entry.letter_date|de_date if entry.letter_date else "unbekanntem Datum" }}): <q>{{ entry.quote }}</q></p>
+{% endif %}
+{% endmacro %}
+{% macro task_block(app, item) %}
+        <li class="aufgabe-offen">
+          <p><strong>Aufgabe:</strong> {{ item.action }}</p>
+{{ quote_line("Beleg Aufgabe", item.action_evidence) }}
+{% if item.deadline_state == "evidenced" %}
+          <p><strong>Frist:</strong> bis {{ item.deadline|de_date }}</p>
+{{ quote_line("Beleg Frist", item.deadline_evidence) }}
+{% if item.reference %}
+          <p class="beleg">Fristbezug im späteren Schreiben: <q>{{ item.reference.quote }}</q></p>
+{% endif %}
+{% if item.export %}
+          <p><a href="/ics/{{ item.export.letter_id }}/{{ item.export.task_id }}">Frist {{ item.deadline|de_date }} als Kalenderdatei</a></p>
+{% endif %}
+{% elif item.deadline_state == "suggested" %}
+          <p><strong>Frist:</strong> Vorschlag, noch nicht bestätigt: {{ item.suggested_deadline|de_date }}. Der Erstbrief wurde erst nach diesem Schreiben bestätigt. Prüfe beide Zitate.</p>
+{{ quote_line("Beleg Frist im früheren Schreiben", item.deadline_evidence) }}
+          <p class="beleg">Fristbezug im späteren Schreiben: <q>{{ item.reference.quote }}</q></p>
+{% elif item.deadline_state == "unevidenced" %}
+          <p><strong>Frist:</strong> {{ item.suggested_deadline|de_date }} (ohne Belegstelle bestätigt)</p>
+{% else %}
+          <p><strong>Frist:</strong> Keine Frist gefunden.</p>
+{% if item.reference %}
+          <p class="beleg">Verweis im Schreiben: <q>{{ item.reference.quote }}</q></p>
+{% if item.reference.state == "missing" and item.reference.date %}
+          <p><a href="/?antrag={{ app.id }}&amp;verweis={{ item.reference.date }}">Brief vom {{ item.reference.label }} hinzufügen</a></p>
+{% elif item.reference.state == "ambiguous" %}
+          <p class="hinweis">Der Verweis passt nicht eindeutig zu einem Schreiben dieses Antrags. Die Frist bleibt offen.</p>
+{% elif item.reference.state == "no_deadline" %}
+          <p class="hinweis">Im Schreiben vom {{ item.reference.label }} steht für diese Aufgabe keine belegte Frist.</p>
+{% endif %}
+{% endif %}
+{% endif %}
+        </li>
+{% endmacro %}
 {% block content %}
     <h1>Behördenübersicht</h1>
-    <p>Hier stehen deine gespeicherten Briefe. Die Ordnung nach Behörde und Vorgang kommt später.</p>
-{% if not letters %}
+{% if not view.has_letters %}
     <p class="hinweis">Noch keine gespeicherten Briefe.</p>
     <p><a href="/">Brief hochladen</a></p>
-{% else %}
-    <table>
-      <thead>
-        <tr>
-          <th>Datum</th>
-          <th>Absender</th>
-          <th>Brieftyp</th>
-          <th>Frist</th>
-          <th>Zu tun</th>
-          <th>Korrigiert</th>
-          <th>Status</th>
-        </tr>
-      </thead>
-      <tbody>
-{% for letter in letters %}
-        <tr>
-          <td>{{ letter.created_at }}</td>
-          <td>{{ letter.sender }}</td>
-          <td>{{ letter.letter_type }}</td>
-          <td>{% if letter.deadline %}{{ letter.deadline }}{% else %}keine Frist gefunden{% endif %}</td>
-          <td>{{ letter.action }}</td>
-          <td>{% if letter.corrected %}ja{% else %}nein{% endif %}</td>
-          <td>{% if letter.status == "confirmed" %}Bestätigt: {{ letter.authority }}, {{ letter.application }}{% elif letter.status == "draft" %}Nicht bestätigt{% else %}Altbestand, nicht geprüft{% endif %}</td>
-        </tr>
+{% endif %}
+{% for authority in view.authorities %}
+    <section class="behoerde">
+      <h2>{{ authority.name }}</h2>
+{% if authority.responsibility %}
+      <p class="hinweis">{{ authority.responsibility }}</p>
+{% endif %}
+{% for app in authority.applications %}
+{% set status = app.status %}
+      <article class="antrag">
+        <h3>{{ app.name }}</h3>
+        <p><strong>Ziel:</strong> {{ app.goal }}</p>
+        <h4>Offene Aufgaben</h4>
+{% if status.open_with_deadline or status.open_unknown %}
+{% if status.open_with_deadline %}
+        <ul class="aufgaben">
+{% for item in status.open_with_deadline %}
+{{ task_block(app, item) }}
 {% endfor %}
-      </tbody>
-    </table>
+        </ul>
+{% endif %}
+{% if status.open_unknown %}
+        <h5>Frist noch zu klären</h5>
+        <ul class="aufgaben">
+{% for item in status.open_unknown %}
+{{ task_block(app, item) }}
+{% endfor %}
+        </ul>
+{% endif %}
+{% else %}
+        <p>Keine offene Aufgabe aus den bestätigten Briefen.</p>
+{% endif %}
+{% if app.next_step %}
+        <h4>Nächster Schritt</h4>
+        <p><strong>{{ app.next_step.title }}.</strong> {{ app.next_step.description }}
+{% if app.next_step.portal_url %}
+          <a href="{{ app.next_step.portal_url }}">{{ app.next_step.portal_url }}</a>
+{% endif %}
+        </p>
+        <p class="beleg">Quelle: <a href="{{ app.next_step.url }}">{{ app.next_step.section }}</a>, abgerufen am {{ app.next_step.retrieved_on|de_date }}</p>
+{% endif %}
+        <h4>Erledigte Nachweise</h4>
+{% if status.received %}
+        <ul class="aufgaben">
+{% for item in status.received %}
+          <li class="nachweis-erledigt">
+            <p><strong>Nachweis:</strong> {{ item.action }}</p>
+{{ quote_line("Beleg Aufgabe", item.action_evidence) }}
+            <p><strong>Eingang bestätigt</strong> im Schreiben vom {{ item.receipt.letter_date|de_date if item.receipt.letter_date else "unbekanntem Datum" }}: <q>{{ item.receipt.quote }}</q></p>
+          </li>
+{% endfor %}
+        </ul>
+{% else %}
+        <p>Noch kein Eingang in den Briefen gemeldet.</p>
+{% endif %}
+{% if app.steps %}
+        <h4>Meilensteine</h4>
+        <p class="hinweis">Kuratierte Vorlage für das Berliner BAföG, nur lesbar. Sie ist keine Aussage über deinen persönlichen Stand.</p>
+        <ol class="meilensteine">
+{% for step in app.steps %}
+{% if step.verified %}
+          <li class="meilenstein">
+            <strong>{{ step.id }} · {{ step.title }}</strong>
+            <p>{{ step.description }}</p>
+{% if step.portal_url %}
+            <p>Portal: <a href="{{ step.portal_url }}">{{ step.portal_url }}</a></p>
+{% endif %}
+            <p class="beleg">Quelle: <a href="{{ step.url }}">{{ step.section }}</a>, abgerufen am {{ step.retrieved_on|de_date }}: <q>{{ step.quote }}</q></p>
+          </li>
+{% else %}
+          <li class="meilenstein ungeprueft">{{ step.title }}</li>
+{% endif %}
+{% endfor %}
+        </ol>
+{% endif %}
+        <h4>Noch keinem Meilenstein zugeordnet</h4>
+        <p class="hinweis">Die Zuordnung der Briefe zu den Schritten kommt später. Bis dahin stehen die bestätigten Briefkarten hier.</p>
+{% for card in app.cards %}
+        <section class="briefkarte">
+          <h5>Briefkarte vom {{ card.letter_date|de_date if card.letter_date else "unbekanntem Datum" }}</h5>
+          <p>{{ card.sender }} · Ziel: {{ card.goal }}</p>
+{% for task in card.tasks %}
+          <p>Aufgabe: {{ task.action }} · Frist: {% if task.deadline %}{{ task.deadline|de_date }}{% if task.deadline_basis != "evidence" %} (ohne Belegstelle bestätigt){% endif %}{% else %}keine Frist gefunden{% endif %}
+{% if task.deadline and task.deadline_basis == "evidence" %}
+            <a href="/ics/{{ card.letter_id }}/{{ task.id }}">Kalenderdatei</a>
+{% endif %}
+          </p>
+{% for e in task.evidence %}
+          <p class="beleg">{% if e.role == "deadline" %}Beleg Frist{% else %}Beleg Aufgabe{% endif %}: <q>{{ e.quote }}</q></p>
+{% endfor %}
+{% endfor %}
+          <details class="ki-anteil">
+            <summary>KI-Anteile</summary>
+            <p><strong>{{ card.ki_label }}</strong></p>
+            <p>Behörde, Ziel, Aufgaben und Fristen wurden von der KI vorgeschlagen und von dir bestätigt{% if card.changed.summary or card.changed.authority %}, teils von dir geändert{% endif %}.</p>
+          </details>
+        </section>
+{% endfor %}
+      </article>
+{% endfor %}
+    </section>
+{% endfor %}
+{% if view.pending %}
+    <section class="unbestaetigt">
+      <h2>Noch nicht bestätigte Briefe</h2>
+      <p class="hinweis">Diese Briefe sind gespeichert, aber noch nicht geprüft. Sie erscheinen nicht in den Karten oben.</p>
+      <table>
+        <thead>
+          <tr>
+            <th>Datum</th>
+            <th>Absender</th>
+            <th>Brieftyp</th>
+            <th>Frist</th>
+            <th>Zu tun</th>
+            <th>Korrigiert</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody>
+{% for letter in view.pending %}
+          <tr>
+            <td>{{ letter.created_at }}</td>
+            <td>{{ letter.sender }}</td>
+            <td>{{ letter.letter_type }}</td>
+            <td>{% if letter.deadline %}{{ letter.deadline }}{% else %}keine Frist gefunden{% endif %}</td>
+            <td>{{ letter.action }}</td>
+            <td>{% if letter.corrected %}ja{% else %}nein{% endif %}</td>
+            <td>{% if letter.status == "draft" %}Nicht bestätigt · Entwurf, nicht abgeschlossen{% else %}Altbestand, nicht geprüft{% endif %} · <a href="/pruefung/{{ letter.id }}">Prüfen</a></td>
+          </tr>
+{% endfor %}
+        </tbody>
+      </table>
+    </section>
 {% endif %}
 {% endblock %}

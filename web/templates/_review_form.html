@@ -4,6 +4,9 @@
 {% if message %}
   <p class="fehler" role="alert" tabindex="-1">{{ message }}</p>
 {% endif %}
+{% if review.context %}
+  <p class="hinweis" role="status">Du hast diesen Brief zum Antrag „{{ review.context.application.name }}“ hinzugefügt{% if review.context.expected_date %}, gesucht war das Schreiben vom {{ review.context.expected_date|de_date }}{% endif %}.{% if review.context.date_mismatch %} <strong>Das Briefdatum{% if review.letter_date %} ({{ review.letter_date|de_date }}){% endif %} passt nicht dazu.</strong> Prüfe, ob es der richtige Brief ist.{% endif %}</p>
+{% endif %}
   <p class="hinweis">Nichts davon gilt, bis du unten ausdrücklich bestätigst. Mit „Ändern“ bearbeitest du einen Bereich, die anderen bleiben unberührt.</p>
 {% set summary = review.current.summary %}
 {% set proof = review.evidence %}

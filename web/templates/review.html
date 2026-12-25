@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Prüfung · Behörden-Lotse{% endblock %}
+{% block content %}
+    <h1>Brief prüfen</h1>
+    <p>Dieser gespeicherte Brief ist noch nicht bestätigt. Prüfe die Werte und bestätige sie ausdrücklich. Bis dahin steht er nicht in der Behördenübersicht.</p>
+    <section id="ergebnis" aria-live="polite">
+{% if review.status == "confirmed" %}
+{% set card = review.card %}
+{% include "_confirmed.html" %}
+{% else %}
+{% include "_review_form.html" %}
+{% endif %}
+    </section>
+{% endblock %}
+{% block scripts %}
+  <script src="/static/app.js" defer></script>
+{% endblock %}

@@ -1010,7 +1010,10 @@ def test_overview_shows_the_review_status(web):
     post_json(web, f"/api/letters/{letter_id}/confirm", payload)
     _, _, body = web.request("GET", "/uebersicht")
     html = body.decode("utf-8")
-    assert "Bestätigt" in html and SEMESTER_NAME in html
+    # Plan 02-06: bestätigte Briefe stehen als Karte unter Behörde und Antrag, nicht mehr im
+    # Entwurfstisch; dort bleibt nichts zurück.
+    assert "Briefkarte" in html and SEMESTER_NAME in html and STW_NAME in html
+    assert "Noch nicht bestätigte Briefe" not in html
 
 
 # --- Behörde und Antrag im gewöhnlichen Formular (HTTP, 02-05) ---------------------------------

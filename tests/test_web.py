@@ -637,3 +637,186 @@ def test_ics_download(web, letter_file):
                                  body=no_deadline.encode("utf-8"), headers=LETTER_FILENAME)
     assert "/ics/" not in fragment.decode("utf-8")
     assert web.request("GET", f"/ics/{letter_ids_by_sender(web)['Amt Ohnefrist']}")[0] == 404
+
+
+# --- Plan 02-06: Hierarchie, Quellen und gezieltes Hinzufügen ----------------------------------
+
+import re  # noqa: E402
+from copy import deepcopy  # noqa: E402
+
+import core  # noqa: E402
+import test_evidence as ev  # noqa: E402
+
+STW_LABEL = "BAföG-Amt des studierendenWERKs BERLIN"
+UPLOAD_PORTAL = "https://www.bafoeg-berlin.de/BAfoeGOnline/ABAfoeG/UploadPortalView.aspx"
+
+
+def uebersicht(web):
+    status, headers, body = web.request("GET", "/uebersicht")
+    assert status == 200 and headers["content-type"].startswith("text/html")
+    return body.decode("utf-8")
+
+
+def section(html, start, end=None):
+    """The part of the page between two headings (end None: to the end of the page)."""
+    first = html.index(start)
+    return html[first:html.index(end, first + len(start))] if end else html[first:]
+
+
+def test_overview_shows_authority_goal_milestones_and_cards_in_order(web, tmp_path):
+    ev.pair(web.lotse, tmp_path, ev.april_first(), ev.april_second())
+    html = uebersicht(web)
+
+    order = [STW_LABEL, "BAföG · Sommersemester 2027", "Offene Aufgaben", "Erledigte Nachweise",
+             "Meilensteine", "Noch keinem Meilenstein zugeordnet", "Briefkarte"]
+    positions = [html.index(text) for text in order]
+    assert positions == sorted(positions), order
+    assert html.index("Offene Aufgaben") < html.index("Erledigte Nachweise")  # D-01
+
+    open_block = section(html, "Offene Aufgaben", "Erledigte Nachweise")
+    assert "<details" not in open_block  # D-02: beide Zitate ohne Aufklappen lesbar
+    assert "Einkommenserklärung (Formblatt 3)" in open_block
+    assert "29. April 2027" in open_block
+    assert "Die Einkommenserklärung (Formblatt 3) liegt uns weiterhin nicht vor." in open_block
+    assert ev.DUE in open_block
+    assert "Schreiben vom 20. April 2027" in open_block and "Schreiben vom 8. April 2027" in open_block
+    assert "Aufgabe" in open_block and "Frist" in open_block
+    assert "Bitte beachten Sie dafür die Frist aus unserem Schreiben vom 8. April." in open_block
+
+    done_block = section(html, "Erledigte Nachweise", "Meilensteine")
+    assert "Immatrikulationsbescheinigung" in done_block and "ist bei uns eingegangen" in done_block
+    assert "Einkommenserklärung" not in done_block  # nur der gemeldete Nachweis ist erledigt
+
+
+def test_overview_lists_all_eight_released_steps_with_source_and_portal(web, tmp_path):
+    ev.pair(web.lotse, tmp_path, ev.april_first(), ev.april_second())
+    html = uebersicht(web)
+    steps = section(html, "Meilensteine", "Noch keinem Meilenstein zugeordnet")
+    data = core.bafoeg_steps()
+    assert data["approved"] and [s["id"] for s in data["steps"]] == [f"M{i}" for i in range(1, 9)]
+    for step in data["steps"]:
+        assert step["title"] in steps and step["verified"]
+        assert f'href="{step["url"].replace("&", "&amp;")}"' in steps
+        assert step["retrieved_on"] in steps or "22. Dezember 2026" in steps
+        assert step["quote"] in steps
+    assert steps.count('class="meilenstein"') == 8
+    assert f'href="{UPLOAD_PORTAL}"' in steps
+    assert "Das Berliner BAföG-Amt verweist auf dieses Portal." in steps
+    assert "KI-generiert" not in steps  # die Vorlage ist kuratiert, nicht von der KI
+
+
+def test_next_step_comes_from_the_released_steps_with_the_upload_portal(web, tmp_path):
+    ev.pair(web.lotse, tmp_path, ev.april_first(), ev.april_second())
+    html = uebersicht(web)
+    block = section(html, "Nächster Schritt", "Erledigte Nachweise")
+    assert "Nachweise nachreichen" in block and "Amt-Förderungsnummer" in block
+    assert f'href="{UPLOAD_PORTAL}"' in block
+
+
+def test_unreleased_step_content_never_reaches_the_page(tmp_path, monkeypatch):
+    import json
+    import shutil
+    folder = tmp_path / "bafoeg"
+    shutil.copytree(core.BAFOEG_DIR, folder)
+    steps = json.loads((folder / "milestones.json").read_text(encoding="utf-8"))
+    steps[2]["portal_url"] = "https://evil.example/upload"  # M3 nach der Freigabe verändert
+    (folder / "milestones.json").write_text(json.dumps(steps, ensure_ascii=False),
+                                            encoding="utf-8")
+    data = core.bafoeg_steps(folder)
+    m3 = next(s for s in data["steps"] if s["id"] == "M3")
+    assert m3["verified"] is False and "portal_url" not in m3 and "description" not in m3
+    assert "evil.example" not in json.dumps(data)
+    assert all(s["verified"] for s in data["steps"] if s["id"] != "M3")
+
+
+def test_missing_first_letter_offers_a_targeted_upload_that_keeps_the_application(web, tmp_path):
+    _, application = ev.confirm_letter(web.lotse, tmp_path, ev.april_second(), "zweiter.txt")
+    html = uebersicht(web)
+    block = section(html, "Offene Aufgaben", "Meilensteine")
+    assert "Keine Frist gefunden" in block
+    assert "Frist noch zu klären" in block
+    assert "Bitte beachten Sie dafür die Frist aus unserem Schreiben vom 8. April." in block
+    link = re.search(r'<a href="(/\?antrag=[^"]+)"[^>]*>Brief vom 8\. April hinzufügen</a>', block)
+    assert link, block
+    url = link.group(1).replace("&amp;", "&")
+    assert url == f"/?antrag={application}&verweis=2027-04-08"
+
+    status, _, page = web.request("GET", url)
+    page = page.decode("utf-8")
+    assert status == 200 and f'data-application="{application}"' in page
+    assert 'data-reference="2027-04-08"' in page and "BAföG · Sommersemester 2027" in page
+
+    # erfundener oder fremder Kontext wird nicht übernommen
+    for bad in ("/?antrag=0123456789&verweis=2027-04-08", "/?antrag=zz&verweis=x"):
+        assert "data-application" not in web.request("GET", bad)[2].decode("utf-8"), bad
+    invalid_date = web.request("GET", f"/?antrag={application}&verweis=2027-13-45")[2].decode("utf-8")
+    assert f'data-application="{application}"' in invalid_date and "data-reference" not in invalid_date
+
+    # der Brief wird mit serverseitig geprüftem Kontext hochgeladen und bestätigt
+    text, proposal = ev.april_first()
+    web.lotse.llm = ev.Model(proposal, text)
+    status, _, fragment = web.request(
+        "POST", f"/api/letters?send=1&store=1&learn=0&application={application}"
+                "&reference=2027-04-08", body=text.encode(), headers={"X-Filename": "erster.txt"})
+    fragment = fragment.decode("utf-8")
+    assert status == 200 and "gesucht war das Schreiben vom 8. April 2027" in fragment
+    letter_id = web.lotse.conn.execute(
+        "SELECT letter_id FROM review_draft ORDER BY created_at DESC, rowid DESC").fetchone()[0]
+    state = web.lotse.review_state(letter_id)
+    assert state["context"]["application"]["id"] == application
+    assert state["current"]["goal"] == {"mode": "existing", "application_id": application}
+    web.lotse.confirm_letter(letter_id, deepcopy(state["current"]), state["version"],
+                             draft_id=state["draft_id"])
+
+    html = uebersicht(web)
+    block = section(html, "Offene Aufgaben", "Erledigte Nachweise")
+    assert "Bis 29. April 2027" in block or "29. April 2027" in block
+    assert "Frist noch zu klären" not in block  # der gezielt ergänzte Brief bestätigt den Bezug
+    assert ev.DUE in block and "liegt uns weiterhin nicht vor" in block
+
+    # ein beliebig hochgeladener, später bestätigter Erstbrief bleibt nur ein Vorschlag
+    other_app = web.lotse.conn.execute("SELECT id FROM application").fetchone()[0]
+    assert other_app == application
+
+
+def test_context_upload_with_unknown_application_is_refused(web):
+    status, _, body = web.request(
+        "POST", "/api/letters?send=1&store=1&application=0123456789&reference=2027-04-08",
+        body=ev.LETTER.encode(), headers={"X-Filename": "brief.txt"})
+    assert status == 400 and "Antrag" in body.decode("utf-8")
+    assert web.lotse.conn.execute("SELECT COUNT(*) FROM letter").fetchone()[0] == 0
+
+
+def test_unconfirmed_letters_are_offered_for_review_apart_from_confirmed_cards(web, tmp_path):
+    ev.confirm_letter(web.lotse, tmp_path, ev.april_first(), "bestaetigt.txt")
+    text, proposal = ev.may_first()
+    web.lotse.llm = ev.Model(proposal, text)
+    web.request("POST", "/api/letters?send=1&store=1&learn=0", body=text.encode(),
+                headers={"X-Filename": "entwurf.txt"})
+    html = uebersicht(web)
+    drafts = section(html, "Noch nicht bestätigte Briefe")
+    assert "Entwurf, nicht abgeschlossen" in drafts
+    letter_id = web.lotse.conn.execute(
+        "SELECT letter_id FROM review_draft WHERE status = 'open'").fetchone()[0]
+    assert f'href="/pruefung/{letter_id}"' in drafts
+    assert ev.GOAL in html.split("Noch nicht bestätigte Briefe")[0]
+    assert "Lohnabrechnung" not in html.split("Noch nicht bestätigte Briefe")[0]  # nie vermischt
+
+    status, _, page = web.request("GET", f"/pruefung/{letter_id}")
+    assert status == 200 and 'class="bestaetigung"' in page.decode("utf-8")
+    assert web.request("GET", "/pruefung/0123456789")[0] == 404
+    assert web.request("GET", "/pruefung/zz")[0] == 404
+
+    web.lotse.conn.execute("DELETE FROM review_draft WHERE status = 'open'")  # wie Altbestand
+    assert "Altbestand, nicht geprüft" in uebersicht(web)
+
+
+def test_overview_survives_reopening_the_database(web, tmp_path):
+    ev.pair(web.lotse, tmp_path, ev.may_first(), ev.may_second())
+    before = web.lotse.case_overview()
+    reopened = core.Lotse.open(tmp_path / "lotse.db", web.lotse.llm)
+    try:
+        assert reopened.case_overview() == before
+        assert before["authorities"][0]["applications"][0]["status"]["open_with_deadline"]
+    finally:
+        reopened.close()

@@ -15,6 +15,7 @@ import os
 import re
 import tempfile
 import webbrowser
+from datetime import date
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlsplit
@@ -48,6 +49,20 @@ SECURITY_HEADERS = {
 ENV = Environment(loader=FileSystemLoader(TEMPLATES), autoescape=select_autoescape(["html"]),
                   trim_blocks=True, lstrip_blocks=True)
 STATE = {"lotse": None, "offline": False}
+_GERMAN_MONTHS = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August",
+                  "September", "Oktober", "November", "Dezember"]
+
+
+def german_date(value):
+    """'2027-04-29' -> '29. April 2027'; anything else is shown as it is."""
+    try:
+        day = date.fromisoformat(value)
+    except (TypeError, ValueError):
+        return value
+    return f"{day.day}. {_GERMAN_MONTHS[day.month - 1]} {day.year}"
+
+
+ENV.filters["de_date"] = german_date
 
 
 def render(name, **ctx):
@@ -132,10 +147,13 @@ class Handler(BaseHTTPRequestHandler):
         path = unquote(urlsplit(self.path).path)
         if path == "/":
             samples = sorted(p.stem for p in SAMPLES_DIR.glob("*.txt"))
-            return self._html(render("upload.html", samples=samples, active="upload"))
+            return self._html(render("upload.html", samples=samples, active="upload",
+                                     target=self._upload_target()))
         if path == "/uebersicht":
-            return self._html(render("overview.html", letters=STATE["lotse"].overview(),
+            return self._html(render("overview.html", view=STATE["lotse"].case_overview(),
                                      active="overview"))
+        if path.startswith("/pruefung/"):
+            return self._review_page(path[len("/pruefung/"):])
         if path == "/lernen":
             return self._html(render("learn.html", dashboard=STATE["lotse"].dashboard(),
                                      baseline_available=BASELINE_PATH.is_file(), active="learn"))
@@ -146,6 +164,36 @@ class Handler(BaseHTTPRequestHandler):
         if path.startswith("/static/"):
             return self._static(path[len("/static/"):])
         self._json({"error": "Nicht gefunden"}, 404)
+
+    def _upload_target(self):
+        """The application a letter is added to by the targeted action, only if it exists.
+
+        Both values come from the address line, so they are checked here: an unknown
+        application or a malformed date is ignored and the page behaves like a plain upload."""
+        query = parse_qs(urlsplit(self.path).query)
+        brief = STATE["lotse"].application_brief(query.get("antrag", [""])[0])
+        if brief is None:
+            return None
+        reference = query.get("verweis", [""])[0]
+        try:
+            date.fromisoformat(reference)
+        except ValueError:
+            reference = None
+        if reference is not None and not re.match(r"^\d{4}-\d{2}-\d{2}$", reference):
+            reference = None
+        return {**brief, "reference": reference}
+
+    def _review_page(self, letter_id):
+        """The review of a stored letter outside the upload flow (old stock, open drafts)."""
+        if not LETTER_ID.match(letter_id):
+            return self._json({"error": "Nicht gefunden"}, 404)
+        try:
+            state = STATE["lotse"].review_state(letter_id)
+        except core.NotFound:
+            state = None
+        if state is None:
+            return self._json({"error": "Nicht gefunden"}, 404)
+        return self._html(render("review.html", review=state, id=letter_id, active="overview"))
 
     def _baseline(self):
         """The locally built baseline page, read on every request; sandboxed by its own CSP."""
@@ -225,6 +273,10 @@ class Handler(BaseHTTPRequestHandler):
         lang = "en" if query.get("lang", [""])[0] == "en" else "de"
         consent = core.normalize_consent(send=flag("send"), store=flag("store"),
                                          learn=flag("learn"))
+        context = None  # the targeted "add letter" action; the core checks application and date
+        if query.get("application", [""])[0]:
+            context = {"application_id": query["application"][0],
+                       "expected_date": query.get("reference", [None])[0] or None}
 
         sample = self.headers.get("X-Sample")
         if sample is not None:  # a bundled sample letter: no body, no temp file
@@ -235,7 +287,7 @@ class Handler(BaseHTTPRequestHandler):
                 found = False
             if not found:
                 return self._json({"error": "Beispielbrief nicht gefunden."}, 404)
-            result = STATE["lotse"].start_letter(path, **consent, lang=lang)
+            result = STATE["lotse"].start_letter(path, **consent, lang=lang, context=context)
             return self._html(render("_result.html", **result))
 
         name = unquote(self.headers.get("X-Filename", "upload.txt"))
@@ -249,7 +301,7 @@ class Handler(BaseHTTPRequestHandler):
         try:
             with os.fdopen(fd, "wb") as fh:
                 fh.write(data)
-            result = STATE["lotse"].start_letter(tmp, **consent, lang=lang)
+            result = STATE["lotse"].start_letter(tmp, **consent, lang=lang, context=context)
         finally:
             os.unlink(tmp)  # the original letter is never kept
         self._html(render("_result.html", **result))

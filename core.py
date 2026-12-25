@@ -3,6 +3,7 @@
 core.py is the only module that opens write transactions (db.tx). The model call
 (pipeline.analyze) always happens before a transaction is opened, never inside one.
 """
+import hashlib
 import json
 import re
 import sqlite3
@@ -32,7 +33,10 @@ NOT_STORED_MESSAGE = ("Dieser Brief wurde nicht gespeichert. Ohne Speichern gibt
 KI_LABEL = "KI-generiert – bitte Original prüfen"
 NOT_LISTED_ID = "nicht-in-der-liste"
 DEFAULT_APPLICATION = "BAföG-Antrag"
-AUTHORITIES_PATH = Path(__file__).parent / "resources" / "bafoeg" / "authorities.json"
+BAFOEG_DIR = Path(__file__).parent / "resources" / "bafoeg"
+AUTHORITIES_PATH = BAFOEG_DIR / "authorities.json"
+BERLIN_BAFOEG_ID = "stw-berlin-bafoeg"
+NEXT_STEP_ID = "M3"  # Nachweise nachreichen: der Schritt zu einer offenen Aufgabe
 
 AREAS = ("summary", "authority", "goal")  # the three review areas of the final view (D-11)
 MAX_TEXT, MAX_ACTION, MAX_TASKS = 300, 500, 20
@@ -112,6 +116,45 @@ def authority_catalog():
     """The fixed authority list (ZUORD-01): stable IDs, canonical names, aliases, responsibility."""
     data = json.loads(AUTHORITIES_PATH.read_text(encoding="utf-8"))
     return tuple(data["authorities"])
+
+
+def bafoeg_steps(folder=None):
+    """The eight Berlin BAföG steps with source, but only in the second-checked version.
+
+    A step counts as released when review.json is approved for it and its SHA-256 over step
+    and source equals the stored one (T-02-13). Anything changed after the approval, or not
+    approved, is returned as an unreleased placeholder without text, quote or portal link.
+    """
+    folder = Path(folder) if folder else BAFOEG_DIR
+    try:
+        steps = json.loads((folder / "milestones.json").read_text(encoding="utf-8"))
+        sources = json.loads((folder / "source_excerpts.json").read_text(encoding="utf-8"))
+        review = json.loads((folder / "review.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {"approved": False, "steps": []}
+    rows = {row["id"]: row for row in review.get("steps", [])}
+    approved = review.get("status") == "approved"
+    out = []
+    for step in steps:
+        source = sources.get(step.get("source_id"))
+        row = rows.get(step["id"])
+        released = False
+        if approved and source and row and row.get("result") == "approved" \
+                and not row.get("question"):
+            encoded = json.dumps([step, source], sort_keys=True, ensure_ascii=False).encode("utf-8")
+            released = hashlib.sha256(encoded).hexdigest() == row.get("sha256")
+        if not released:
+            out.append({"id": step["id"], "verified": False,
+                        "title": f"Schritt {step['id']} (noch nicht freigegeben)"})
+            continue
+        item = {"id": step["id"], "verified": True, "title": step["title"],
+                "description": step["description"], "quote": step["quote"],
+                "url": source["url"], "section": source["section"],
+                "retrieved_on": source["retrieved_on"]}
+        if step.get("portal_url"):
+            item["portal_url"] = step["portal_url"]
+        out.append(item)
+    return {"approved": approved and all(item["verified"] for item in out), "steps": out}
 
 
 def _catalog_entry(authority_id):
@@ -347,9 +390,35 @@ class Lotse:
     def open(cls, path=None, llm=None, harness_version="v0"):
         return cls(db.connect(path or db.DB_PATH), llm, harness_version)
 
+    def application_brief(self, application_id):
+        """{'id', 'name'} of an existing application, else None (checked, never trusted)."""
+        if not isinstance(application_id, str) or not _ID.match(application_id):
+            return None
+        row = self.conn.execute("SELECT id, name FROM application WHERE id = ?",
+                                (application_id,)).fetchone()
+        return {"id": row["id"], "name": row["name"]} if row else None
+
+    def _checked_context(self, context):
+        """Upload context from the targeted 'add letter' action: an existing application and
+        optionally the date of the letter asked for. Refused before any model call."""
+        if not context:
+            return None
+        if self.application_brief(context.get("application_id")) is None:
+            raise CoreError("Unbekannter Antrag: der Brief kann nicht zugeordnet werden.")
+        expected = context.get("expected_date")
+        if expected is not None:
+            if not isinstance(expected, str) or not _ISO_DATE.match(expected):
+                raise CoreError("Ungültiges Datum für den gesuchten Brief.")
+            try:
+                date.fromisoformat(expected)
+            except ValueError:
+                raise CoreError("Ungültiges Datum für den gesuchten Brief.") from None
+        return {"application_id": context["application_id"], "expected_date": expected}
+
     def start_letter(self, path, *, send=False, store=False, learn=False, lang="de",
-                     use_memory=True):
+                     use_memory=True, context=None):
         consent = normalize_consent(send, store, learn)
+        context = self._checked_context(context)
         harness = load_harness(self.harness_version)
         harness.use_memory = use_memory
         result = pipeline.analyze(path, harness, self.llm, self.memory, lang)  # no open tx here
@@ -376,7 +445,7 @@ class Lotse:
                  result["seconds"]))
             if keep:  # an open review draft, never a card: confirming is a separate, deliberate step
                 self._insert_draft(result["id"], result["prediction"], "upload",
-                                   result["masked_text"])
+                                   result["masked_text"], context)
         result["consent"] = consent
         result["saved"] = consent["store"]
         result["memory_size"] = self.memory.count()
@@ -532,10 +601,15 @@ class Lotse:
 
     # --- Review and confirmation (plan 02-04) --------------------------------------------------
 
-    def _insert_draft(self, letter_id, pred, origin, masked_text):
-        """The open draft with the immutable original analysis; call inside a transaction."""
+    def _insert_draft(self, letter_id, pred, origin, masked_text, context=None):
+        """The open draft with the immutable original analysis; call inside a transaction.
+
+        `context` (application and expected date of a targeted upload) is part of the original:
+        what the student asked for when adding the letter cannot be edited afterwards."""
         now = time.strftime("%Y-%m-%dT%H:%M:%S")
         original = {"prediction": pred, "proposal": _proposal_from_prediction(pred, masked_text)}
+        if context:
+            original["context"] = context
         draft_id = uuid.uuid4().hex[:10]
         self.conn.execute(
             "INSERT INTO review_draft (id, letter_id, origin, original_json, created_at,"
@@ -587,11 +661,13 @@ class Lotse:
         draft = self.conn.execute("SELECT * FROM review_draft WHERE letter_id = ?",
                                   (letter_id,)).fetchone()
         pred = json.loads(letter["pred_json"])
+        context = None
         if draft is None:
             proposal, edits = _proposal_from_prediction(pred, letter["masked_text"]), {}
         else:
-            proposal, edits = json.loads(draft["original_json"])["proposal"], \
-                json.loads(draft["edits_json"])
+            original = json.loads(draft["original_json"])
+            proposal, edits = original["proposal"], json.loads(draft["edits_json"])
+            context = original.get("context")
         proposal, edits = _upgrade_proposal(proposal), _upgrade_edits(edits)
         if override:
             edits = {**edits, **{area: {"value": value,
@@ -599,7 +675,8 @@ class Lotse:
                                  for area, value in override.items()}}
         authority = edits["authority"]["value"] if "authority" in edits else proposal["authority"]
         goal = self._goal_view(letter["masked_text"], proposal,
-                               edits.get("goal", {}).get("value"), authority)
+                               edits.get("goal", {}).get("value"), authority,
+                               (context or {}).get("application_id"))
         card = None
         if draft is not None and draft["status"] == "confirmed":
             card = self._card_for_letter(letter_id)
@@ -629,6 +706,7 @@ class Lotse:
             "applications": goal["applications"],
             "goal_suggestion": goal["suggestion"],
             "goal_notice": goal["notice"],
+            "context": self._context_view(context, proposal["letter_date"]),
             "name_clash": goal["name_clash"],
             "semesters": [s["label"] for s in _semesters(letter["masked_text"])],
             "card": card,
@@ -657,7 +735,16 @@ class Lotse:
                           "semesters": {s["label"] for t in texts for s in _semesters(t)}})
         return found
 
-    def _goal_view(self, masked_text, proposal, stored_goal, authority):
+    def _context_view(self, context, letter_date):
+        """What the student asked for when adding the letter, with a warning if it does not fit."""
+        brief = self.application_brief((context or {}).get("application_id"))
+        if brief is None:
+            return None
+        expected = context.get("expected_date")
+        return {"application": brief, "expected_date": expected,
+                "date_mismatch": bool(expected) and letter_date != expected}
+
+    def _goal_view(self, masked_text, proposal, stored_goal, authority, context_application=None):
         """The application choice for the authority currently chosen (D-05 to D-08).
 
         A semester stated once in the letter explains the suggestion: one application with that
@@ -672,7 +759,13 @@ class Lotse:
         suggestion = {"semester": unique["label"] if unique else None,
                       "quote": unique["quote"] if unique else None, "tie": False,
                       "application_id": None, "goal": proposal["goal"]}
-        if len(matches) == 1:
+        chosen = next((a for a in apps if a["id"] == context_application), None)
+        if chosen is not None:  # the student added this letter to that application on purpose
+            suggestion.update(
+                application_id=chosen["id"],
+                goal={"mode": "existing", "application_id": chosen["id"]},
+                reason=(f"Du hast den Brief gezielt zum Antrag „{chosen['name']}“ hinzugefügt."))
+        elif len(matches) == 1:
             suggestion.update(
                 application_id=matches[0]["id"],
                 goal={"mode": "existing", "application_id": matches[0]["id"]},
@@ -751,7 +844,10 @@ class Lotse:
                 baseline = [proposal[area]]
                 if area == "goal":  # the suggestion the student saw is no deviation either
                     authority = (edits.get("authority") or {"value": proposal["authority"]})["value"]
-                    shown = self._goal_view(letter["masked_text"], proposal, None, authority)
+                    shown = self._goal_view(
+                        letter["masked_text"], proposal, None, authority,
+                        (json.loads(draft["original_json"]).get("context") or {}).get(
+                            "application_id"))
                     baseline.append(shown["suggestion"]["goal"])
                 touched = bool(old.get(area, {}).get("touched")) or value not in baseline
                 edits[area] = {"value": value, "touched": touched}
@@ -925,7 +1021,8 @@ class Lotse:
         """Confirmed letters of one application in the shape evidence.build_status expects."""
         letters = []
         cards = self.conn.execute(
-            "SELECT c.id AS card_id, c.letter_id, c.letter_date, c.confirmed_at, l.masked_text"
+            "SELECT c.id AS card_id, c.draft_id, c.letter_id, c.letter_date, c.confirmed_at,"
+            " l.masked_text"
             " FROM confirmed_card c JOIN letter l ON l.id = c.letter_id"
             " WHERE c.application_id = ? ORDER BY c.confirmed_at, c.rowid",
             (application_id,)).fetchall()
@@ -944,8 +1041,14 @@ class Lotse:
                                             "start": r["span_start"], "stop": r["span_stop"],
                                             "letter_id": r["source_letter_id"],
                                             "letter_date": r["letter_date"]} for r in rows]})
+            context = json.loads(self.conn.execute(
+                "SELECT original_json FROM review_draft WHERE id = ?",
+                (card["draft_id"],)).fetchone()[0]).get("context") or {}
+            added_for = context.get("expected_date") \
+                if context.get("application_id") == application_id else None
             letters.append({"id": card["letter_id"], "date": card["letter_date"], "order": order,
-                            "text": card["masked_text"] or "", "tasks": tasks})
+                            "text": card["masked_text"] or "", "tasks": tasks,
+                            "added_for": added_for})
         return letters
 
     def application_status(self, application_id):
@@ -961,6 +1064,49 @@ class Lotse:
         status = evidence.build_status(self._application_letters(application_id))
         return {"application": {"id": row["id"], "name": row["name"], "goal": row["goal"]},
                 **status}
+
+    def case_overview(self):
+        """Authority -> application -> proofs, steps and letter cards (D-01 to D-04, MEIL-01).
+
+        Confirmed cards only form the hierarchy; drafts and old stock are listed apart under
+        `pending` and never mixed in. All of it is read from the database on every call.
+        """
+        steps = bafoeg_steps()
+        grouped = {}
+        for app in self.conn.execute(
+                "SELECT a.id, a.name, a.goal, a.authority, a.authority_key FROM application a"
+                " WHERE EXISTS (SELECT 1 FROM confirmed_card c WHERE c.application_id = a.id)"
+                " ORDER BY a.authority_key, a.created_at, a.rowid").fetchall():
+            first = self.conn.execute(
+                "SELECT end_values_json FROM confirmed_card WHERE application_id = ?"
+                " ORDER BY confirmed_at, rowid LIMIT 1", (app["id"],)).fetchone()
+            authority_id = json.loads(first["end_values_json"])["authority"]["id"]
+            status = self.application_status(app["id"])
+            cards = [self._card_for_letter(row["letter_id"]) for row in self.conn.execute(
+                "SELECT letter_id FROM confirmed_card WHERE application_id = ?"
+                " ORDER BY letter_date IS NULL, letter_date DESC, confirmed_at DESC",
+                (app["id"],))]
+            berlin = authority_id == BERLIN_BAFOEG_ID
+            has_open = bool(status["open_with_deadline"] or status["open_unknown"])
+            next_step = next((s for s in steps["steps"] if s["id"] == NEXT_STEP_ID
+                              and s["verified"]), None) if berlin and has_open else None
+            gaps = {}
+            for item in status["open_unknown"]:
+                ref = item["reference"]
+                if ref and ref["state"] == "missing" and ref["date"]:
+                    gaps.setdefault(ref["date"], ref["label"])
+            group = grouped.setdefault(app["authority_key"], {
+                "name": app["authority"], "authority_id": authority_id,
+                "responsibility": (_catalog_entry(authority_id) or {}).get("responsibility"),
+                "applications": []})
+            group["applications"].append({
+                "id": app["id"], "name": app["name"], "goal": app["goal"], "status": status,
+                "cards": cards, "steps": steps["steps"] if berlin else [],
+                "next_step": next_step,
+                "missing_letters": [{"date": d, "label": label} for d, label in sorted(gaps.items())]})
+        pending = [row for row in self.overview() if row["status"] != "confirmed"]
+        return {"authorities": list(grouped.values()), "pending": pending,
+                "has_letters": bool(grouped or pending)}
 
     def record_usage(self, record):
         """Cost row after a model reply, in its own short transaction (D-24, D-28)."""

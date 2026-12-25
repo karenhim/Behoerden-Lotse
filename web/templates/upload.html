@@ -4,7 +4,10 @@
     <h1>Brief hochladen</h1>
     <p>Lade einen Behördenbrief hoch. Der Lotse schwärzt persönliche Daten, bevor etwas gespeichert wird.</p>
     <noscript><p class="fehler">Bitte JavaScript aktivieren, um einen Brief hochzuladen.</p></noscript>
-    <form id="brief-form">
+{% if target %}
+    <p class="hinweis" role="status">Du fügst einen Brief zum Antrag „{{ target.name }}“ hinzu{% if target.reference %}: gesucht ist das Schreiben vom {{ target.reference|de_date }}{% endif %}. Der Brief wird geprüft und erst nach deiner Bestätigung zugeordnet.</p>
+{% endif %}
+    <form id="brief-form"{% if target %} data-application="{{ target.id }}"{% if target.reference %} data-reference="{{ target.reference }}"{% endif %}{% endif %}>
       <fieldset>
         <legend>Deine Einwilligung</legend>
         <label><input type="checkbox" name="send" value="1"> Brief an den KI-Anbieter senden, damit der Lotse ihn lesen kann</label>
