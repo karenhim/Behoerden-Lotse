@@ -5,10 +5,10 @@ current_phase_name: Brief, Behörde, Ziel und Karte
 current_plan: 7
 status: executing
 stopped_at: Completed 02-06-PLAN.md
-last_updated: "2026-12-25T19:04:11.476Z"
+last_updated: "2026-12-25T19:24:16.018Z"
 last_activity: 2026-12-25
 last_activity_desc: Phase 01 complete, transitioned to Phase 2
-state_head: 7a3795856eef594c9b972fdd7820657a0a9c7578
+state_head: 30deef45143996343c725b9f2e8d30f88e89922c
 progress:
   total_phases: 4
   completed_phases: 1
@@ -107,6 +107,7 @@ Aktuelle Entscheidungen für die Arbeit:
 - [Phase 02]: 02-04: Speicher additiv (Migration 002, Altbestand als legacy_unreviewed abgeleitet, Bestätigung atomar in einer Transaktion) — Entscheidung Karen 2026-12-25
 - [Phase 02]: 02-05: Behörde aus fester Liste (5 Einträge), Antragsname mit Semester nur bei eindeutigem Beleg, widersprüchliches Datum wird abgewiesen statt unbelegt gespeichert — Umsetzung der Phase-2-Entscheidungen
 - [Phase 02]: 02-06: Übersicht zeigt offene Aufgabe, Frist und beide Briefzitate; Quellen nur bei passender Freigabe-SHA; Kalender nur aus bestätigten, belegten Fristen — USP Phase 2
+- [Phase 02]: Keine Migration 003: Nachträglich aktualisierte Frist bleibt ohne gezieltes Hinzufügen ein unbestätigter Vorschlag; Folgeaufgabe nach Phase 2 — Entscheidung Karen 2026-12-25, demo-sicher, keine weitere Einbahnstraßen-Änderung
 
 ### Pending Todos
 
@@ -120,7 +121,6 @@ None yet.
 - [Phase 3] Nutzungsbedingungen von bafög.de und studierendenWERK BERLIN klären (Teamentscheidung); wer gibt Quellenänderungen fachlich frei
 - [Phase 4] Aufbewahrung beim Modellanbieter bestätigen; AI-Act-Fristen vor jeder Nennung auf EUR-Lex prüfen
 - [Dokumente] REQUIREMENTS.md und das gemeinsame Gedächtnis nannten 41 v1-Anforderungen, tatsächlich sind es 40 (7 + 5 + 5 + 4 + 4 + 6 + 7 + 2); in REQUIREMENTS.md korrigiert
-- Offene Entscheidung: Migration 003 für Bestätigung einer nachträglich aktualisierten Frist (Erstbrief nach Folgebrief bestätigt, nicht über gezieltes Hinzufügen)
 
 ### Quick Tasks Completed
 
