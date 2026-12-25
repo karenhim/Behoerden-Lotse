@@ -77,9 +77,9 @@ Plans:
   5. Der Demo-Ablauf (hochladen, bestätigen, Behörde, Ziel, Karte in der Übersicht) läuft bei abgeschaltetem Netz mit gespeicherten Antworten und Quellkopien, und ein automatischer Ende-zu-Ende-Test deckt genau diesen Ablauf ab.
 **Plans:** 8
 **Wave 1**
-- [ ] 02-01-PLAN.md — Upload und belegte Vorschau
-- [ ] 02-02-PLAN.md — Gold-Set und eingefrorener Testteil
-- [ ] 02-03-PLAN.md — Quellenvorlage und fachliche Zweitprüfung
+- [x] 02-01-PLAN.md — Upload und belegte Vorschau
+- [x] 02-02-PLAN.md — Gold-Set und eingefrorener Testteil
+- [x] 02-03-PLAN.md — Quellenvorlage und fachliche Zweitprüfung
 
 **Wave 2** *(blocked on Wave 1 completion)*
 - [ ] 02-04-PLAN.md — Datenmigration und gemeinsame Bestätigung
@@ -158,6 +158,6 @@ Statuswörter bleiben englisch, damit die GSD-Werkzeuge die Tabelle fortschreibe
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Fundament | 11/11 | Complete    | 2026-12-20 |
-| 2. Brief, Behörde, Ziel und Karte | 0/0 | Not started | - |
+| 2. Brief, Behörde, Ziel und Karte | 3/8 | In Progress | - |
 | 3. Quellenabruf, Freigabe und Meilenstein-Vorschlag | 0/0 | Not started | - |
 | 4. Lern-Dashboard und Belege | 0/0 | Not started | - |
