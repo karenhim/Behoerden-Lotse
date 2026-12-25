@@ -30,6 +30,7 @@ STATIC_TYPES = {".css": "text/css; charset=utf-8", ".js": "text/javascript; char
                 ".woff2": "font/woff2", ".txt": "text/plain; charset=utf-8"}
 SAMPLES_DIR = HERE / "gold" / "samples"
 MAX_CORRECTION_BYTES = 10_000
+MAX_REVIEW_BYTES = 50_000  # review and confirm requests carry text fields only
 ALLOWED = {".txt", ".pdf", ".jpg", ".jpeg", ".png", ".webp"}
 MAX_UPLOAD_BYTES = 15 * 1024 * 1024
 LETTER_ID = re.compile(r"^[0-9a-f]{10}$")
@@ -199,9 +200,14 @@ class Handler(BaseHTTPRequestHandler):
             parts = path.strip("/").split("/")
             if len(parts) == 4 and parts[:2] == ["api", "letters"] and parts[3] == "korrektur":
                 return self._correct_letter(parts[2])
+            if len(parts) == 4 and parts[:2] == ["api", "letters"] and parts[3] in ("review",
+                                                                                     "confirm"):
+                return self._review(parts[2], confirm=parts[3] == "confirm")
             self._json({"error": "Nicht gefunden"}, 404)
         except core.NotFound as exc:
             self._json({"error": exc.message or "Nicht gefunden"}, 404)
+        except core.ConflictError as exc:
+            self._conflict(exc)
         except core.CoreError as exc:
             self._json({"error": exc.message or str(exc)}, 400)
         except Exception as exc:  # show the real error instead of a hung spinner
@@ -248,9 +254,58 @@ class Handler(BaseHTTPRequestHandler):
             os.unlink(tmp)  # the original letter is never kept
         self._html(render("_result.html", **result))
 
+    def _conflict(self, exc):
+        """409 with the message and the current review state, rendered for the browser."""
+        state = exc.state
+        if state and state["status"] == "confirmed":
+            scope, html = "result", render("_confirmed.html", card=state["card"])
+        elif state:
+            scope, html = "form", render("_review_form.html", id=state["letter_id"], review=state,
+                                         message=exc.message)
+        else:
+            scope, html = None, None
+        self._json({"error": exc.message, "scope": scope, "html": html}, 409)
+
+    def _review(self, letter_id, confirm):
+        """Take over an edited draft (/review) or confirm all end values together (/confirm).
+
+        The browser sends only the draft ID, the version and the end values. Original, consents
+        and everything else come from the stored draft in the core (T-02-06). Guard, X-Lotse and
+        body limit have already been applied by do_POST.
+        """
+        if not LETTER_ID.match(letter_id):
+            return self._json({"error": "Nicht gefunden"}, 404)
+        raw = self._body(limit=MAX_REVIEW_BYTES)
+        if raw is None:
+            return
+        try:
+            payload = json.loads(raw)
+            if set(payload) != {"draft_id", "version", "end_values"}:
+                raise ValueError("fields")
+            draft_id, version = payload["draft_id"], payload["version"]
+            if draft_id is not None and not (isinstance(draft_id, str)
+                                             and LETTER_ID.match(draft_id)):
+                raise ValueError("draft_id")
+            if isinstance(version, bool) or not isinstance(version, int):
+                raise ValueError("version")
+            if not isinstance(payload["end_values"], dict):
+                raise ValueError("end_values")
+        except (ValueError, TypeError):
+            return self._json({"error": "Ungültige Anfrage."}, 400)
+        lotse = STATE["lotse"]
+        if confirm:
+            card = lotse.confirm_letter(letter_id, payload["end_values"], version, draft_id)
+            return self._html(render("_confirmed.html", card=card))
+        state = lotse.review_letter(letter_id, payload["end_values"], version, draft_id)
+        self._json({"ok": True, "version": state["version"], "touched": state["touched"]})
+
     def _correct_letter(self, letter_id):
         if not LETTER_ID.match(letter_id):
             return self._json({"error": "Nicht gefunden"}, 404)
+        if STATE["lotse"].has_review_draft(letter_id):  # no confirmation or early learning (D-11)
+            return self._json({"error": "Dieser Brief wird über die Prüfung der Zusammenfassung "
+                               "korrigiert und bestätigt. Die Einzelkorrektur gilt hier nicht."},
+                              409)
         raw = self._body(limit=MAX_CORRECTION_BYTES)
         if raw is None:
             return

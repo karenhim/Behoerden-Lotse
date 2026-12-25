@@ -406,3 +406,173 @@ def test_existing_core_correction_stays_available_for_core_and_cli_callers(lotse
     assert result["right"] == "2027-01-15"
     assert count(lotse.conn, "confirmed_card") == 0  # a correction never confirms a card
     assert lotse.review_state(stored["id"])["status"] == "draft"
+
+
+# --- Über den bestehenden Upload erreichbar (HTTP) ----------------------------------------------
+
+def upload_fragment(web, *, store=True, learn=True, letter=ev.LETTER):
+    web.lotse.llm = ev.Model(ev.evidence(), letter)
+    status, headers, body = web.request(
+        "POST", f"/api/letters?send=1&store={int(store)}&learn={int(learn)}", body=letter.encode(),
+        headers={"X-Filename": "brief.txt"})
+    assert status == 200 and headers["content-type"].startswith("text/html"), body
+    return body.decode("utf-8")
+
+
+def post_json(web, path, payload, **kw):
+    body = payload if isinstance(payload, bytes) else json.dumps(payload).encode()
+    return web.request("POST", path, body=body, headers={"Content-Type": "application/json"}, **kw)
+
+
+def confirm_payload(web, **override):
+    lotse = web.lotse
+    letter_id = lotse.conn.execute("SELECT id FROM letter").fetchone()["id"]
+    state = lotse.review_state(letter_id)
+    payload = {"draft_id": state["draft_id"], "version": state["version"],
+               "end_values": deepcopy(state["current"])}
+    payload.update(override)
+    return letter_id, payload
+
+
+def test_upload_fragment_offers_review_but_creates_no_card(web):
+    html = upload_fragment(web)
+    assert 'class="bestaetigung"' in html
+    assert "Zusammenfassung und Zuordnung bestätigen" in html
+    assert 'data-version="1"' in html and "data-draft-id=" in html
+    assert "KI-generiert – bitte Original prüfen" in html
+    assert ev.SENDER in html and ev.GOAL in html and "2027-04-29" in html
+    assert "/ics/" not in html  # no calendar link before the confirmation
+    assert 'class="korrektur"' not in html  # the old single-field form is gone for new drafts
+    assert " checked" not in html  # nothing is pre-confirmed
+    assert count(web.lotse.conn, "confirmed_card") == 0
+    assert count(web.lotse.conn, "review_draft") == 1
+
+
+def test_unsaved_upload_shows_only_a_transient_result(web):
+    html = upload_fragment(web, store=False, learn=False)
+    assert "bestätigen" not in html and "bestaetigung" not in html
+    assert "Nicht gespeichert" in html and "/ics/" not in html
+    assert count(web.lotse.conn, "review_draft") == 0
+
+
+def test_deliberate_confirm_returns_the_card_with_authority_and_application(web):
+    upload_fragment(web)
+    letter_id, payload = confirm_payload(web)
+    status, headers, body = post_json(web, f"/api/letters/{letter_id}/confirm", payload)
+    html = body.decode("utf-8")
+    assert status == 200 and headers["content-type"].startswith("text/html"), html
+    assert "Bestätigt" in html and ev.SENDER in html and "BAföG-Antrag" in html
+    assert ev.ACTION in html and "2027-04-29" in html and ev.DUE in html  # task, date and quote
+    assert 'href="/uebersicht"' in html
+    assert count(web.lotse.conn, "confirmed_card") == 1 and count(web.lotse.conn, "card_task") == 1
+
+
+def test_double_submit_and_lost_response_leave_exactly_one_card(web):
+    upload_fragment(web)
+    letter_id, payload = confirm_payload(web)
+    path = f"/api/letters/{letter_id}/confirm"
+    first = post_json(web, path, payload)
+    again = post_json(web, path, payload)  # lost answer: the same request once more
+    assert first[0] == again[0] == 200 and first[2] == again[2]
+    assert counts(web.lotse.conn) == {"application": 1, "confirmed_card": 1, "card_task": 1,
+                                      "card_evidence": 5}
+
+
+def test_different_second_confirmation_is_409_with_the_current_state(web):
+    upload_fragment(web)
+    letter_id, payload = confirm_payload(web)
+    path = f"/api/letters/{letter_id}/confirm"
+    assert post_json(web, path, payload)[0] == 200
+    payload["end_values"]["summary"]["tasks"][0]["action"] = "etwas anderes"
+    status, _, body = post_json(web, path, payload)
+    data = json.loads(body)
+    assert status == 409 and "schon" in data["error"]
+    assert data["scope"] == "result" and ev.ACTION in data["html"]  # shows what is stored now
+    assert count(web.lotse.conn, "confirmed_card") == 1
+
+
+def test_stale_version_is_409_and_shows_the_form_with_the_current_values(web):
+    upload_fragment(web)
+    letter_id, payload = confirm_payload(web)
+    edited = deepcopy(payload["end_values"]["summary"])
+    edited["tasks"][0]["deadline"] = "2027-05-06"
+    status, _, body = post_json(web, f"/api/letters/{letter_id}/review",
+                                {"draft_id": payload["draft_id"], "version": 1,
+                                 "end_values": {"summary": edited}})
+    assert status == 200 and json.loads(body)["version"] == 2
+    status, _, body = post_json(web, f"/api/letters/{letter_id}/confirm", payload)  # version 1
+    data = json.loads(body)
+    assert status == 409 and data["scope"] == "form" and "2027-05-06" in data["html"]
+    assert 'data-version="2"' in data["html"] and data["error"] in data["html"]
+    assert count(web.lotse.conn, "confirmed_card") == 0
+
+
+def test_confirm_route_guards_and_bad_requests_leave_no_partial_state(web):
+    upload_fragment(web)
+    letter_id, payload = confirm_payload(web)
+    path = f"/api/letters/{letter_id}/confirm"
+    assert post_json(web, path, payload, lotse_header=False)[0] == 403
+    assert post_json(web, "/api/letters/zzzz/confirm", payload)[0] == 404
+    assert post_json(web, "/api/letters/0123456789/confirm", payload)[0] == 404
+    assert post_json(web, path, b"{kaputt")[0] == 400
+    assert post_json(web, path, {"version": 1})[0] == 400
+    assert post_json(web, path, {**payload, "version": "1"})[0] == 400
+    assert post_json(web, path, {**payload, "draft_id": "nicht gültig"})[0] == 400
+    assert post_json(web, path, {**payload, "draft_id": "ffffffffff"})[0] == 400  # foreign draft
+    for forged in ({"original": {}}, {"event_type": "corrected"}, {"consent_learn": 1},
+                   {"learn": True}, {"letter_id": "ffffffffff"}):
+        assert post_json(web, path, {**payload, **forged})[0] == 400, forged
+    assert post_json(web, path, {**payload, "end_values": {"original": {}}})[0] == 400
+    big = {**payload, "pad": "x" * 60_000}
+    assert post_json(web, path, big)[0] == 413
+    assert counts(web.lotse.conn) == {t: 0 for t in CARD_TABLES}
+    assert web.lotse.review_state(letter_id)["status"] == "draft"
+    assert post_json(web, path, payload)[0] == 200  # the untouched draft can still be confirmed
+
+
+def test_confirm_for_unsaved_letter_is_refused(web):
+    upload_fragment(web, store=False, learn=False)
+    letter_id = web.lotse.conn.execute("SELECT id FROM letter").fetchone()["id"]
+    status, _, body = post_json(web, f"/api/letters/{letter_id}/confirm",
+                                {"draft_id": None, "version": 1, "end_values": {}})
+    assert status == 400 and "nicht gespeichert" in json.loads(body)["error"]
+    assert count(web.lotse.conn, "review_draft") == 0
+
+
+def test_old_single_correction_cannot_confirm_or_learn_for_a_new_draft(web):
+    upload_fragment(web)
+    letter_id, _ = confirm_payload(web)
+    status, _, body = post_json(web, f"/api/letters/{letter_id}/korrektur",
+                                {"field": "deadline", "value": "15.01.2027"})
+    assert status == 409 and "Prüfung" in json.loads(body)["error"]
+    assert count(web.lotse.conn, "corrections") == 0
+    assert count(web.lotse.conn, "confirmed_card") == 0
+    assert web.lotse.review_state(letter_id)["status"] == "draft"
+
+
+def test_confirm_without_learning_consent_works_over_http(web):
+    upload_fragment(web, learn=False)
+    letter_id, payload = confirm_payload(web)
+    assert post_json(web, f"/api/letters/{letter_id}/confirm", payload)[0] == 200
+    assert count(web.lotse.conn, "confirmed_card") == 1
+    assert count(web.lotse.conn, "learning_event") == 0
+
+
+def test_app_js_sends_only_end_values_and_blocks_the_button(web):
+    status, _, body = web.request("GET", "/static/app.js")
+    js = body.decode("utf-8")
+    assert status == 200 and "/confirm" in js and "form.bestaetigung" in js
+    assert "button.disabled = true" in js and "409" in js and "textContent" in js
+    for forbidden in ("original", "event_type", "consent"):
+        assert forbidden not in js.split("form.bestaetigung", 1)[1], forbidden
+
+
+def test_overview_shows_the_review_status(web):
+    upload_fragment(web)
+    _, _, body = web.request("GET", "/uebersicht")
+    assert "Nicht bestätigt" in body.decode("utf-8")
+    letter_id, payload = confirm_payload(web)
+    post_json(web, f"/api/letters/{letter_id}/confirm", payload)
+    _, _, body = web.request("GET", "/uebersicht")
+    html = body.decode("utf-8")
+    assert "Bestätigt" in html and "BAföG-Antrag" in html

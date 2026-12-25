@@ -1,4 +1,4 @@
-// Behörden-Lotse: Einwilligungsdialog, Upload und Korrektur. Keine Bibliothek.
+// Behörden-Lotse: Einwilligungsdialog, Upload und Bestätigung. Keine Bibliothek.
 // Nur das vom Server escapte Ergebnis-Fragment wird als HTML eingesetzt;
 // alle Meldungen gehen über textContent, nie als HTML.
 (function () {
@@ -91,24 +91,71 @@
     }
   });
 
-  // Korrektur: Ereignisdelegation, das Formular entsteht erst mit dem Ergebnis.
+  // Bestätigung: Ereignisdelegation, das Formular entsteht erst mit dem Ergebnis. Der Browser
+  // schickt nur die sichtbaren Endwerte, die Entwurfs-ID und die Versionskennung; das Original
+  // kennt allein der Server.
+  function collect(form) {
+    var tasks = Array.prototype.map.call(form.querySelectorAll(".aufgabe"), function (row) {
+      return { ref: Number(row.dataset.ref),
+               action: row.querySelector("[name=action]").value,
+               deadline: row.querySelector("[name=deadline]").value || null };
+    });
+    var existing = form.elements["application_id"];
+    return {
+      summary: { sender: form.elements["sender"].value,
+                 goal: form.elements["goal_text"].value, tasks: tasks },
+      authority: { name: form.elements["authority"].value },
+      goal: existing ? { mode: "existing", application_id: existing.value }
+                     : { mode: "new", name: form.elements["application_name"].value }
+    };
+  }
+
+  function focusFirst(root, selector) {
+    var target = root.querySelector(selector);
+    if (target) { target.focus(); }
+  }
+
   result.addEventListener("submit", async function (event) {
-    var correction = event.target.closest("form.korrektur");
-    if (!correction) { return; }
+    var confirmation = event.target.closest("form.bestaetigung");
+    if (!confirmation) { return; }
     event.preventDefault();
-    var status = correction.querySelector(".korrektur-status");
-    var payload = { field: correction.elements["field"].value,
-                    value: correction.elements["value"].value };
+    var button = confirmation.querySelector("button[type=submit]");
+    if (button.disabled) { return; }
+    button.disabled = true;  // Doppelklick: während der Anfrage gesperrt
+    var status = confirmation.querySelector(".bestaetigung-status");
+    var payload = { draft_id: confirmation.dataset.draftId,
+                    version: Number(confirmation.dataset.version),
+                    end_values: collect(confirmation) };
     try {
-      var response = await fetch("/api/letters/" + encodeURIComponent(correction.dataset.id) +
-                                 "/korrektur",
+      var response = await fetch("/api/letters/" + encodeURIComponent(confirmation.dataset.letterId) +
+                                 "/confirm",
                                  { method: "POST",
                                    headers: { "Content-Type": "application/json", "X-Lotse": "1" },
                                    body: JSON.stringify(payload) });
-      var data = await response.json();
-      status.textContent = data.message || data.error || "Unbekannter Fehler.";
+      var type = response.headers.get("Content-Type") || "";
+      if (response.ok && type.indexOf("text/html") === 0) {
+        result.innerHTML = await response.text();  // vom Server escapt (Jinja2-Autoescape)
+        focusFirst(result, "h2");
+        return;
+      }
+      var data = await response.json().catch(function () { return {}; });
+      if (response.status === 409 && data.html) {  // aktueller Stand statt Teiländerung
+        var holder = document.createElement("div");
+        holder.innerHTML = data.html;  // vom Server escapt (Jinja2-Autoescape)
+        if (data.scope === "result") {
+          result.replaceChildren.apply(result, holder.childNodes);
+          focusFirst(result, "h2");
+        } else {
+          confirmation.replaceWith.apply(confirmation, holder.childNodes);
+          focusFirst(result, ".fehler[role=alert]");
+        }
+        return;
+      }
+      status.textContent = data.error || "Unbekannter Fehler (Status " + response.status + ").";
+      button.disabled = false;
     } catch (e) {
-      status.textContent = "Die Korrektur konnte nicht gesendet werden.";
+      status.textContent = "Die Bestätigung konnte nicht gesendet werden. Bitte noch einmal versuchen.";
+      button.disabled = false;
     }
   });
 })();

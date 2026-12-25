@@ -35,31 +35,12 @@
 {% endif %}
   <p class="explanation">{{ explanation.text }}</p>
   <p class="ki-hinweis"><strong>{{ explanation.label }}</strong></p>
-{% if saved and prediction.deadline %}
-  <p><a href="/ics/{{ id }}">Frist in den Kalender (.ics)</a></p>
-{% endif %}
-  <p class="hinweis">{% if saved %}Gespeichert (geschwärzt).{% else %}Nicht gespeichert: Das Ergebnis wird nur angezeigt.{% endif %}</p>
+  <p class="hinweis">{% if saved %}Gespeichert (geschwärzt). Noch nicht bestätigt.{% else %}Nicht gespeichert: Das Ergebnis wird nur angezeigt.{% endif %}</p>
   <details>
     <summary>Was die KI gesehen hat (persönliche Daten geschwärzt)</summary>
     <pre>{{ masked_text }}</pre>
   </details>
-{% if consent.learn %}
-  <form class="korrektur" data-id="{{ id }}">
-    <h3>Stimmt etwas nicht? Korrigiere es.</h3>
-    <label>Feld
-      <select name="field">
-        <option value="sender">Absender</option>
-        <option value="deadline">Frist</option>
-        <option value="action">Zu tun</option>
-      </select>
-    </label>
-    <label>Richtiger Wert
-      <input type="text" name="value" required>
-    </label>
-    <button type="submit">Korrektur speichern</button>
-    <p class="korrektur-status" aria-live="polite"></p>
-  </form>
-{% elif saved %}
-  <p class="hinweis">Korrekturen sind nur mit Einwilligung zum Lernen möglich.</p>
+{% if review %}
+{% include "_review_form.html" %}
 {% endif %}
 </section>

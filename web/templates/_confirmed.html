@@ -1,0 +1,32 @@
+<section class="result bestaetigt">
+  <h2 tabindex="-1">Bestätigt</h2>
+  <p class="ki-hinweis"><strong>KI-generiert – bitte Original prüfen</strong></p>
+  <dl>
+    <dt>Behörde</dt>
+    <dd>{{ card.authority }}</dd>
+    <dt>Antrag</dt>
+    <dd>{{ card.application.name }}</dd>
+    <dt>Absender</dt>
+    <dd>{{ card.sender }}</dd>
+    <dt>Ziel</dt>
+    <dd>{{ card.goal }}</dd>
+    <dt>Briefdatum</dt>
+    <dd>{% if card.letter_date %}{{ card.letter_date }}{% else %}nicht belegt{% endif %}</dd>
+  </dl>
+  <h3>Aufgaben und Fristen</h3>
+{% for task in card.tasks %}
+  <dl>
+    <dt>Aufgabe</dt>
+    <dd>{{ task.action }}</dd>
+    <dt>Frist</dt>
+    <dd>{% if task.deadline %}{{ task.deadline }}{% if task.deadline_basis != "evidence" %} (ohne Belegstelle bestätigt){% endif %}{% else %}keine Frist gefunden{% endif %}</dd>
+{% for e in task.evidence %}
+    <dt>{% if e.role == "deadline" %}Beleg Frist{% else %}Beleg Aufgabe{% endif %}</dt>
+    <dd><blockquote>{{ e.quote }}</blockquote></dd>
+{% endfor %}
+  </dl>
+{% else %}
+  <p>Keine offene Aufgabe bestätigt. Keine Frist gefunden.</p>
+{% endfor %}
+  <p><a href="/uebersicht">Zur Behördenübersicht</a></p>
+</section>

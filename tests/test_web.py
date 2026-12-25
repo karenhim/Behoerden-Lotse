@@ -319,13 +319,21 @@ def test_learn_without_store_via_web(web):
     assert (row["consent_store"], row["consent_learn"]) == (0, 0)
 
 
-def test_correction_form_only_with_learning_consent(web):
+def test_review_form_needs_storing_not_learning(web):
     _, _, with_learn = post_letter(web, query="send=1&store=1&learn=1")
     _, _, without = post_letter(web, query="send=1&store=1&learn=0")
+    _, _, unsaved = post_letter(web, query="send=1&store=0")
 
-    assert 'class="korrektur"' in with_learn.decode("utf-8")
-    assert 'class="korrektur"' not in without.decode("utf-8")
-    assert "nur mit Einwilligung zum Lernen" in without.decode("utf-8")
+    for body in (with_learn, without):  # confirming a card needs no learning consent
+        assert 'class="bestaetigung"' in body.decode("utf-8")
+        assert 'class="korrektur"' not in body.decode("utf-8")
+    assert 'class="bestaetigung"' not in unsaved.decode("utf-8")
+    assert "Nicht gespeichert" in unsaved.decode("utf-8")
+
+
+def make_legacy(web, lid):
+    """Turn a letter into old stock: stored before the review existed, so no draft row."""
+    web.lotse.conn.execute("DELETE FROM review_draft WHERE letter_id = ?", (lid,))
 
 
 def test_correction_route(web):
@@ -333,6 +341,7 @@ def test_correction_route(web):
         "SELECT COUNT(*) FROM corrections").fetchone()[0]
     post_letter(web, query="send=1&store=1&learn=1")
     lid = letter_id(web)
+    make_legacy(web, lid)  # the old single correction stays for old stock
 
     status, _, body = correct(web, lid, {"field": "deadline", "value": "15.01.2027"})
     assert status == 200
@@ -349,6 +358,7 @@ def test_correction_route(web):
 
 def test_correction_route_refuses_without_learning_consent(web):
     post_letter(web, query="send=1&store=1&learn=0")
+    make_legacy(web, letter_id(web))
     status, _, body = correct(web, letter_id(web), {"field": "deadline", "value": "15.01.2027"})
 
     assert status == 400
@@ -607,7 +617,7 @@ def test_ics_download(web, letter_file):
     assert headers["content-type"] == "text/calendar; charset=utf-8"
     assert headers["content-disposition"] == f'attachment; filename="frist-{lid}.ics"'
     assert "DTSTART;VALUE=DATE:20270115" in ics.decode("utf-8")
-    assert f'href="/ics/{lid}"' in stored and "Frist in den Kalender (.ics)" in stored
+    assert "/ics/" not in stored  # before the confirmation the fragment has no calendar link
 
     unsaved = "Amt Kalenderprobe Ohne Speichern Posteingang\nFrist: 15.01.2027\n"
     letter_file(unsaved, {**gold, "sender": "Amt Ungespeichert"})

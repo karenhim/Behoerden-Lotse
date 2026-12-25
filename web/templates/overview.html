@@ -16,6 +16,7 @@
           <th>Frist</th>
           <th>Zu tun</th>
           <th>Korrigiert</th>
+          <th>Status</th>
         </tr>
       </thead>
       <tbody>
@@ -27,6 +28,7 @@
           <td>{% if letter.deadline %}{{ letter.deadline }}{% else %}keine Frist gefunden{% endif %}</td>
           <td>{{ letter.action }}</td>
           <td>{% if letter.corrected %}ja{% else %}nein{% endif %}</td>
+          <td>{% if letter.status == "confirmed" %}Bestätigt: {{ letter.authority }}, {{ letter.application }}{% elif letter.status == "draft" %}Nicht bestätigt{% else %}Altbestand, nicht geprüft{% endif %}</td>
         </tr>
 {% endfor %}
       </tbody>

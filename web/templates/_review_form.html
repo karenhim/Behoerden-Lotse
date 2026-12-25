@@ -1,0 +1,49 @@
+<form class="bestaetigung" data-letter-id="{{ id }}" data-draft-id="{{ review.draft_id }}" data-version="{{ review.version }}">
+  <h3>Prüfung vor dem Bestätigen</h3>
+  <p class="ki-hinweis"><strong>{{ review.ki_label }}</strong></p>
+{% if message %}
+  <p class="fehler" role="alert" tabindex="-1">{{ message }}</p>
+{% endif %}
+  <p class="hinweis">Nichts davon gilt, bis du unten ausdrücklich bestätigst. Du kannst jeden Wert vorher ändern.</p>
+{% set summary = review.current.summary %}
+  <fieldset data-area="summary">
+    <legend>Zusammenfassung</legend>
+    <label>Absender
+      <input type="text" name="sender" value="{{ summary.sender }}" maxlength="300" required>
+    </label>
+    <label>Ziel
+      <input type="text" name="goal_text" value="{{ summary.goal }}" maxlength="300" required>
+    </label>
+{% for task in summary.tasks %}
+    <div class="aufgabe" data-ref="{{ task.ref }}">
+      <label>Aufgabe
+        <input type="text" name="action" value="{{ task.action }}" maxlength="500" required>
+      </label>
+      <label>Frist
+        <input type="date" name="deadline" value="{{ task.deadline or '' }}">
+      </label>
+    </div>
+{% else %}
+    <p>Keine offene Aufgabe belegt.</p>
+{% endfor %}
+  </fieldset>
+  <fieldset data-area="authority">
+    <legend>Behörde</legend>
+    <label>Name der Behörde
+      <input type="text" name="authority" value="{{ review.current.authority.name }}" maxlength="300" required>
+    </label>
+  </fieldset>
+  <fieldset data-area="goal">
+    <legend>Antrag</legend>
+{% if review.current.goal.mode == "existing" %}
+    <input type="hidden" name="application_id" value="{{ review.current.goal.application_id }}">
+    <p>Bestehender Antrag ausgewählt.</p>
+{% else %}
+    <label>Name des Antrags
+      <input type="text" name="application_name" value="{{ review.current.goal.name }}" maxlength="300" required>
+    </label>
+{% endif %}
+  </fieldset>
+  <button type="submit" class="knopf">Zusammenfassung und Zuordnung bestätigen</button>
+  <p class="bestaetigung-status" aria-live="polite"></p>
+</form>
