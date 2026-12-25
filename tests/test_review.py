@@ -320,14 +320,6 @@ def test_user_texts_are_masked_before_they_are_stored(lotse, stored):
     assert "studentin@example.org" not in json.dumps(card)
 
 
-def test_changed_deadline_is_stored_as_not_evidenced(lotse, stored):
-    state, values = final_values(lotse, stored["id"])
-    values["summary"]["tasks"][0]["deadline"] = "2027-05-06"
-    card = lotse.confirm_letter(stored["id"], values, state["version"])
-    task = card["tasks"][0]
-    assert (task["deadline"], task["deadline_basis"]) == ("2027-05-06", "unevidenced")
-
-
 # --- Teilentwurf: serverseitig beobachtete Änderungen ------------------------------------
 
 def test_review_stores_masked_edits_and_remembers_that_an_edit_happened(lotse, stored):
@@ -671,6 +663,186 @@ def test_old_draft_without_authority_id_is_upgraded_on_reading(lotse, stored):
                                 state["version"])["authority"] == STW_NAME
 
 
+# --- Gemeinsamer Prüfschritt: Datum gegen Zitat, Original, Amtswechsel (02-05, D-09 bis D-12) ---
+
+NACHFRIST = "Eine Nachfrist gilt bis zum 6. Mai 2027."
+LETTER_NACHFRIST = ev.LETTER + "\n" + NACHFRIST
+
+
+def test_changed_date_that_contradicts_the_quote_is_refused_with_a_concrete_correction(lotse,
+                                                                                        stored):
+    state, values = final_values(lotse, stored["id"])
+    values["summary"]["tasks"][0]["deadline"] = "2027-05-06"
+    with pytest.raises(core.CoreError) as err:
+        lotse.confirm_letter(stored["id"], values, state["version"])
+    message = err.value.message
+    assert err.value.area == "summary"
+    assert "2027-05-06" in message and "2027-04-29" in message and ev.DUE in message
+    assert "Belegstelle" in message and "Frist" in message  # offers date, quote or removal
+    assert counts(lotse.conn) == {t: 0 for t in CARD_TABLES}
+    assert lotse.review_state(stored["id"])["status"] == "draft"
+
+
+def test_a_changed_date_with_its_own_letter_quote_is_stored_as_evidenced(lotse, tmp_path):
+    result = store(lotse, tmp_path, text=LETTER_NACHFRIST)
+    state, values = final_values(lotse, result["id"])
+    task = values["summary"]["tasks"][0]
+    task["deadline"], task["deadline_quote"] = "2027-05-06", NACHFRIST
+    card = lotse.confirm_letter(result["id"], values, state["version"])
+    shown = card["tasks"][0]
+    assert (shown["deadline"], shown["deadline_basis"]) == ("2027-05-06", "evidence")
+    [row] = [e for e in shown["evidence"] if e["role"] == "deadline"]
+    masked = lotse.conn.execute("SELECT masked_text FROM letter").fetchone()[0]
+    assert row["quote"] == NACHFRIST and masked[row["span_start"]:row["span_stop"]] == NACHFRIST
+    assert row["letter_date"] == "2027-04-08" and row["value_matches"] == 1
+    assert shown["original"]["deadline"] == "2027-04-29"
+    assert shown["original"]["deadline_quote"] == ev.DUE
+    assert shown["changed"] == {"action": False, "deadline": True}
+    assert card["changed"] == {"summary": True, "authority": False}
+
+
+@pytest.mark.parametrize("quote,why", [
+    ("Diese Stelle gibt es nicht. 6. Mai 2027", "nicht wörtlich"),
+    (ev.DUE, "nicht genau das Datum"),
+    ("Nachfrist", "nicht genau das Datum"),
+    ("x" * 600, "höchstens"),
+])
+def test_a_wrong_deadline_quote_is_refused_without_any_row(lotse, tmp_path, quote, why):
+    result = store(lotse, tmp_path, text=LETTER_NACHFRIST)
+    state, values = final_values(lotse, result["id"])
+    task = values["summary"]["tasks"][0]
+    task["deadline"], task["deadline_quote"] = "2027-05-06", quote
+    with pytest.raises(core.CoreError, match=why) as err:
+        lotse.confirm_letter(result["id"], values, state["version"])
+    assert err.value.area == "summary"
+    assert counts(lotse.conn) == {t: 0 for t in CARD_TABLES}
+
+
+def test_an_ambiguous_deadline_quote_is_refused(lotse, tmp_path):
+    result = store(lotse, tmp_path, text=LETTER_NACHFRIST + "\n" + NACHFRIST)
+    state, values = final_values(lotse, result["id"])
+    task = values["summary"]["tasks"][0]
+    task["deadline"], task["deadline_quote"] = "2027-05-06", NACHFRIST
+    with pytest.raises(core.CoreError, match="mehrfach"):
+        lotse.confirm_letter(result["id"], values, state["version"])
+    assert counts(lotse.conn) == {t: 0 for t in CARD_TABLES}
+
+
+def test_a_quote_without_a_date_is_refused(lotse, tmp_path):
+    result = store(lotse, tmp_path, text=LETTER_NACHFRIST)
+    state, values = final_values(lotse, result["id"])
+    task = values["summary"]["tasks"][0]
+    task["deadline"], task["deadline_quote"] = None, NACHFRIST
+    with pytest.raises(core.CoreError, match="ohne Datum"):
+        lotse.confirm_letter(result["id"], values, state["version"])
+
+
+def test_removing_the_date_is_an_allowed_unevidenced_state_without_a_calendar_date(lotse, stored):
+    state, values = final_values(lotse, stored["id"])
+    values["summary"]["tasks"][0]["deadline"] = None
+    card = lotse.confirm_letter(stored["id"], values, state["version"])
+    task = card["tasks"][0]
+    assert (task["deadline"], task["deadline_basis"]) == (None, "none")
+    assert not [e for e in task["evidence"] if e["role"] == "deadline"]
+
+
+def test_a_date_entered_where_the_letter_has_none_is_stored_as_not_evidenced(lotse, tmp_path):
+    proposal = ev.evidence()
+    proposal["tasks"][0]["deadline"] = None
+    result = store(lotse, tmp_path, evidence=proposal)
+    state, values = final_values(lotse, result["id"])
+    assert values["summary"]["tasks"][0]["deadline"] is None
+    values["summary"]["tasks"][0]["deadline"] = "2027-06-01"
+    card = lotse.confirm_letter(result["id"], values, state["version"])
+    assert (card["tasks"][0]["deadline"], card["tasks"][0]["deadline_basis"]) == (
+        "2027-06-01", "unevidenced")
+
+
+def test_the_original_proposal_stays_unchanged_and_changes_are_distinguishable(lotse, stored):
+    state, values = final_values(lotse, stored["id"])
+    values["summary"]["tasks"][0]["action"] = "Formblatt 3 <b>per Post</b> senden"
+    values["authority"] = {"id": "sonstige", "name": "Eine andere Stelle"}
+    card = lotse.confirm_letter(stored["id"], values, state["version"])
+    assert card["changed"] == {"summary": True, "authority": True}
+    assert card["tasks"][0]["changed"] == {"action": True, "deadline": False}
+    assert card["tasks"][0]["original"]["action"] == ev.ACTION
+    assert card["original"]["authority"] == {"id": STW, "name": STW_NAME}
+    assert card["authority"] == "Eine andere Stelle"
+    row = lotse.conn.execute("SELECT original_json FROM review_draft").fetchone()
+    assert json.loads(row[0])["proposal"]["summary"]["tasks"][0]["action"] == ev.ACTION
+    after = lotse.conn.execute("SELECT end_values_json FROM confirmed_card").fetchone()[0]
+    assert "<b>per Post</b>" in json.loads(after)["summary"]["tasks"][0]["action"]
+
+
+def test_unchanged_values_and_the_shown_suggestion_are_not_marked_as_edited(lotse, stored, tmp_path):
+    state, values = final_values(lotse, stored["id"])
+    same = lotse.review_letter(stored["id"], {"summary": values["summary"],
+                                              "authority": values["authority"]}, state["version"])
+    assert same["touched"] == {"summary": False, "authority": False, "goal": False}
+    first = confirm(lotse, stored["id"])
+    second = store(lotse, tmp_path, text=ev.LETTER + "\nZweites Schreiben.")
+    shown = lotse.review_state(second["id"])
+    assert shown["current"]["goal"]["mode"] == "existing"  # the suggestion is on screen
+    accepted = lotse.review_letter(second["id"], {"goal": shown["current"]["goal"]},
+                                   shown["version"])
+    assert accepted["touched"]["goal"] is False
+    other = lotse.review_letter(second["id"], {"goal": {"mode": "new", "name": "Etwas anderes"}},
+                                accepted["version"])
+    assert other["touched"]["goal"] is True and first["application"]["id"]
+
+
+def test_authority_switch_keeps_all_other_corrections_and_asks_for_a_new_application(lotse, stored,
+                                                                                     tmp_path):
+    first = confirm(lotse, stored["id"])
+    second = store(lotse, tmp_path, text=ev.LETTER + "\nZweites Schreiben.")
+    shown = lotse.review_state(second["id"])
+    values = deepcopy(shown["current"])
+    assert values["goal"] == {"mode": "existing", "application_id": first["application"]["id"]}
+    values["summary"]["tasks"][0]["action"] = "Meine Korrektur der Aufgabe"
+    values["summary"]["goal"] = "Mein Ziel"
+    state = lotse.review_letter(second["id"], {"summary": values["summary"],
+                                               "goal": values["goal"]}, shown["version"])
+    switched = lotse.review_letter(second["id"], {"authority": {"id": "bva-koeln",
+                                                                "name": BVA_NAME}},
+                                   state["version"])
+    assert switched["current"]["authority"] == {"id": "bva-koeln", "name": BVA_NAME}
+    assert switched["current"]["summary"] == state["current"]["summary"]  # corrections kept
+    assert switched["current"]["summary"]["tasks"][0]["action"] == "Meine Korrektur der Aufgabe"
+    assert switched["touched"] == {"summary": True, "authority": True, "goal": False}
+    assert switched["current"]["goal"] == {"mode": "choose"}  # only the application is asked again
+    assert switched["applications"] == []
+    assert "nicht zu dieser Behörde" in switched["goal_notice"]
+    assert switched["evidence"]["tasks"][0]["deadline"]["quote"] == ev.DUE  # evidence view stays
+
+    values = deepcopy(switched["current"])
+    values["goal"] = {"mode": "new", "name": "Antrag beim BVA"}
+    card = lotse.confirm_letter(second["id"], values, switched["version"])
+    assert card["authority"] == BVA_NAME and card["application"]["name"] == "Antrag beim BVA"
+    assert card["tasks"][0]["action"] == "Meine Korrektur der Aufgabe" and card["goal"] == "Mein Ziel"
+
+
+def test_old_application_with_a_new_authority_is_refused_at_the_commit(lotse, stored, tmp_path):
+    first = confirm(lotse, stored["id"])
+    second = store(lotse, tmp_path, text=ev.LETTER + "\nZweites Schreiben.")
+    state, values = final_values(lotse, second["id"])
+    values["authority"] = {"id": "bva-koeln", "name": BVA_NAME}
+    values["goal"] = {"mode": "existing", "application_id": first["application"]["id"]}
+    with pytest.raises(core.CoreError) as err:
+        lotse.confirm_letter(second["id"], values, state["version"])
+    assert err.value.area == "goal" and "anderen Behörde" in err.value.message
+    assert count(lotse.conn, "confirmed_card") == 1
+
+
+def test_evidence_view_for_the_form_carries_the_original_quotes(lotse, stored):
+    state = lotse.review_state(stored["id"])
+    task = state["evidence"]["tasks"][0]
+    assert task["deadline"] == {"value": "2027-04-29", "quote": ev.DUE}
+    assert task["action"]["quote"] == f"2. {ev.ACTION}"
+    assert state["evidence"]["letter_date"]["value"] == "2027-04-08"
+    assert state["original_tasks"][0] == {"action": ev.ACTION, "deadline": "2027-04-29"}
+    assert state["changed"] == {"summary": False, "authority": False, "goal": False}
+
+
 # --- Über den bestehenden Upload erreichbar (HTTP) ----------------------------------------------
 
 def upload_fragment(web, *, store=True, learn=True, letter=ev.LETTER, proposal=None):
@@ -919,5 +1091,105 @@ def test_app_js_sends_authority_id_and_the_application_choice(web):
     js = web.request("GET", "/static/app.js")[2].decode("utf-8")
     form_part = js.split("form.bestaetigung", 1)[1]
     assert "authority_id" in js and "application_choice" in js
+    for forbidden in ("original", "event_type", "consent"):
+        assert forbidden not in form_part, forbidden
+
+
+# --- Gemeinsamer Prüfschritt über HTTP (02-05) ------------------------------------------------
+
+def test_form_has_one_change_button_per_area_and_one_common_confirmation(web):
+    html = upload_fragment(web)
+    assert html.count("data-edit") == 3 and html.count('type="submit"') == 1
+    assert html.count("data-apply") == 3
+    for area in ("summary", "authority", "goal"):
+        assert f'<fieldset data-area="{area}" data-mode="locked"' in html
+    assert "Von dir geändert" not in html  # nothing edited yet
+    assert 'name="deadline_quote"' in html and ev.DUE in html  # the evidence stays in the form
+    assert "Datum: 8. April 2027" in html
+    assert " checked" not in html
+
+
+def test_edit_then_rerender_shows_the_changed_value_and_the_foldable_original(web):
+    upload_fragment(web)
+    letter_id, payload = confirm_payload(web)
+    edited = deepcopy(payload["end_values"]["summary"])
+    edited["tasks"][0]["action"] = "Meine <i>Korrektur</i>"
+    status, _, body = post_json(web, f"/api/letters/{letter_id}/review",
+                                {"draft_id": payload["draft_id"], "version": 1,
+                                 "end_values": {"summary": edited}})
+    data = json.loads(body)
+    assert status == 200 and data["version"] == 2 and data["touched"]["summary"] is True
+    # a stale confirmation shows the form again from the stored state
+    status, _, body = post_json(web, f"/api/letters/{letter_id}/confirm", payload)
+    html = json.loads(body)["html"]
+    assert status == 409 and "Von dir geändert" in html
+    assert "Meine &lt;i&gt;Korrektur&lt;/i&gt;" in html and "<i>" not in html
+    assert '<details class="original">' in html
+    assert ev.ACTION in html.split('<details class="original">', 1)[1]
+    assert "KI-generiert – bitte Original prüfen" in html.split('<details class="original">', 1)[1]
+
+
+def test_authority_switch_over_http_returns_the_refreshed_application_area(web):
+    upload_fragment(web)
+    letter_id, payload = confirm_payload(web)
+    assert post_json(web, f"/api/letters/{letter_id}/confirm", payload)[0] == 200
+    upload_fragment(web, letter=ev.LETTER + "\nZweites Schreiben.")
+    second = latest_letter(web)
+    state = web.lotse.review_state(second)
+    summary = deepcopy(state["current"]["summary"])
+    summary["goal"] = "Behaltenes Ziel"
+    status, _, body = post_json(web, f"/api/letters/{second}/review",
+                                {"draft_id": state["draft_id"], "version": state["version"],
+                                 "end_values": {"summary": summary, "goal": state["current"]["goal"]}})
+    version = json.loads(body)["version"]
+    status, _, body = post_json(web, f"/api/letters/{second}/review",
+                                {"draft_id": state["draft_id"], "version": version,
+                                 "end_values": {"authority": {"id": "bva-koeln",
+                                                              "name": BVA_NAME}}})
+    data = json.loads(body)
+    assert status == 200 and data["version"] == version + 1
+    assert 'data-area="goal"' in data["goal_html"]
+    assert '<option value="" selected>' in data["goal_html"]
+    assert "Alle anderen Angaben bleiben erhalten" in data["goal_html"]
+    assert web.lotse.review_state(second)["current"]["summary"]["goal"] == "Behaltenes Ziel"
+
+
+def test_contradicting_date_over_http_is_400_with_the_area_and_leaves_the_form_data(web):
+    upload_fragment(web)
+    letter_id, payload = confirm_payload(web)
+    payload["end_values"]["summary"]["tasks"][0]["deadline"] = "2027-05-06"
+    status, _, body = post_json(web, f"/api/letters/{letter_id}/confirm", payload)
+    data = json.loads(body)
+    assert status == 400 and data["area"] == "summary"
+    assert "2027-04-29" in data["error"] and "Belegstelle" in data["error"]
+    assert count(web.lotse.conn, "confirmed_card") == 0
+    payload["end_values"]["summary"]["tasks"][0]["deadline"] = "2027-04-29"
+    assert post_json(web, f"/api/letters/{letter_id}/confirm", payload)[0] == 200
+
+
+def test_confirmed_view_shows_the_change_the_quote_and_the_foldable_original(web):
+    letter = LETTER_NACHFRIST
+    upload_fragment(web, letter=letter)
+    letter_id, payload = confirm_payload(web)
+    task = payload["end_values"]["summary"]["tasks"][0]
+    task["deadline"], task["deadline_quote"] = "2027-05-06", NACHFRIST
+    task["action"] = "Formblatt 3 <script>x</script> senden"
+    status, _, body = post_json(web, f"/api/letters/{letter_id}/confirm", payload)
+    html = body.decode("utf-8")
+    assert status == 200 and html.count("Von dir geändert") >= 2
+    assert "2027-05-06" in html and NACHFRIST in html
+    assert "<script>" not in html and "&lt;script&gt;" in html
+    original = html.split('<details class="original">', 1)[1]
+    assert "2027-04-29" in original and ev.DUE in original and ev.ACTION in original
+    assert "KI-generiert – bitte Original prüfen" in original
+    assert html.index("2027-05-06") < html.index('<details class="original">')  # change first
+
+
+def test_app_js_applies_edits_per_area_and_focuses_the_affected_area(web):
+    js = web.request("GET", "/static/app.js")[2].decode("utf-8")
+    form_part = js.split("form.bestaetigung", 1)[1]
+    assert "/review" in js and "data-edit" in js and "data-apply" in js
+    assert "goal_html" in js and "data.area" in js and "[data-area=" in js
+    assert "deadline_quote" in js and "button.disabled = true" in js
     for forbidden in ("original", "event_type", "consent"):
         assert forbidden not in form_part, forbidden

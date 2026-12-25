@@ -269,3 +269,34 @@ pre {
     animation: none;
   }
 }
+
+/* Prüfschritt: gesperrte Bereiche, geänderte Werte, Belege (Plan 02-05) */
+fieldset[data-mode="locked"] input[readonly],
+fieldset[data-mode="locked"] select:disabled {
+  color: var(--dunkel);
+  background: var(--hell);
+  border-style: dashed;
+  opacity: 1;
+}
+
+button.knopf-zweit {
+  color: var(--dunkel);
+  background: var(--hell);
+  border-color: var(--dunkel);
+}
+
+.bereich-knoepfe {
+  margin: 1rem 0 0;
+}
+
+.geaendert {
+  margin: 0.5rem 0;
+  padding-left: 0.75rem;
+  border-left: 4px solid var(--rot);
+}
+
+.beleg {
+  margin: 0.25rem 0 0.5rem;
+  font-size: 0.9375rem;
+  overflow-wrap: anywhere;
+}

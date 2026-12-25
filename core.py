@@ -15,6 +15,7 @@ from pathlib import Path
 
 import db
 import privacy
+import extractor
 from extractor import FIELDS
 from grader import normalize_date
 from harness import load_harness
@@ -213,10 +214,10 @@ def _upgrade_edits(edits):
     return edits
 
 
-def _object(value, keys, what):
+def _object(value, keys, what, optional=()):
     if not isinstance(value, dict):
         raise CoreError(f"{what}: ungültige Angabe.")
-    unknown = set(value) - set(keys)
+    unknown = set(value) - set(keys) - set(optional)
     if unknown:
         raise CoreError(f"{what}: unbekannte Felder ({', '.join(sorted(map(str, unknown)))}).")
     missing = set(keys) - set(value)
@@ -255,7 +256,7 @@ def _clean_area_value(area, value, proposal):
         known = len(proposal["summary"]["tasks"])
         cleaned, seen = [], set()
         for task in tasks:
-            _object(task, ("ref", "action", "deadline"), "Aufgabe")
+            _object(task, ("ref", "action", "deadline"), "Aufgabe", ("deadline_quote",))
             ref = task["ref"]
             if isinstance(ref, bool) or not isinstance(ref, int) or not 0 <= ref < known:
                 raise CoreError("Aufgabe: unbekannte Aufgabe.")
@@ -270,8 +271,18 @@ def _clean_area_value(area, value, proposal):
                     date.fromisoformat(deadline)
                 except ValueError:
                     raise CoreError("Frist: das Datum gibt es nicht.") from None
-            cleaned.append({"ref": ref, "action": _text(task["action"], "Aufgabe", MAX_ACTION),
-                            "deadline": deadline})
+            item = {"ref": ref, "action": _text(task["action"], "Aufgabe", MAX_ACTION),
+                    "deadline": deadline}
+            quote = task.get("deadline_quote")
+            if quote is not None:  # a quote of the student's own, checked against the letter later
+                if not isinstance(quote, str):
+                    raise CoreError("Belegstelle: bitte Text eingeben.")
+                quote = quote.strip()
+                if len(quote) > MAX_ACTION:
+                    raise CoreError(f"Belegstelle: höchstens {MAX_ACTION} Zeichen.")
+                if quote:
+                    item["deadline_quote"] = quote
+            cleaned.append(item)
         return {"sender": _text(value["sender"], "Absender", MAX_TEXT),
                 "goal": _text(value["goal"], "Ziel", MAX_TEXT),
                 "tasks": sorted(cleaned, key=lambda task: task["ref"])}
@@ -593,6 +604,9 @@ class Lotse:
             card = self._card_for_letter(letter_id)
         summary = edits["summary"]["value"] if "summary" in edits else proposal["summary"]
         evidence = pred.get("evidence")
+        changed = {"summary": _summary_changed(summary, proposal["summary"]),
+                   "authority": authority != proposal["authority"],
+                   "goal": goal["current"] not in (proposal["goal"], goal["suggestion"]["goal"])}
         return {
             "letter_id": letter_id,
             "draft_id": draft["id"] if draft else None,
@@ -603,6 +617,10 @@ class Lotse:
             "letter_date": proposal["letter_date"],
             "current": {"summary": summary, "authority": authority, "goal": goal["current"]},
             "touched": {area: bool(edits.get(area, {}).get("touched")) for area in AREAS},
+            "changed": changed,
+            "evidence": _evidence_view(evidence),
+            "original_tasks": {t["ref"]: {"action": t["action"], "deadline": t["deadline"]}
+                               for t in proposal["summary"]["tasks"]},
             "authorities": [{k: e[k] for k in ("id", "name", "kind", "fixed_name",
                                                "responsibility")}
                             for e in authority_catalog()],
@@ -769,8 +787,10 @@ class Lotse:
             if draft["version"] != expected_version:
                 raise ConflictError("Die Prüfung wurde inzwischen geändert. Bitte noch einmal "
                                     "prüfen.", self.review_state(letter_id))
+            plan = _plan_tasks(letter["masked_text"], original, cleaned)  # D-10, before any write
             application_id = self._resolve_application(cleaned, letter_id)
-            card_id = self._write_card(letter, draft, original, cleaned, application_id, canonical)
+            card_id = self._write_card(letter, draft, original, cleaned, application_id, canonical,
+                                       plan)
             self.conn.execute("UPDATE review_draft SET status = 'confirmed', updated_at = ?"
                               " WHERE id = ?", (time.strftime("%Y-%m-%dT%H:%M:%S"), draft["id"]))
         return {**self._card_for_letter(letter_id), "already_confirmed": False}
@@ -807,7 +827,7 @@ class Lotse:
                                 self.review_state(letter_id, cleaned), "goal") from None
         return application_id
 
-    def _write_card(self, letter, draft, original, cleaned, application_id, canonical):
+    def _write_card(self, letter, draft, original, cleaned, application_id, canonical, plan):
         prediction, proposal = original["prediction"], original["proposal"]
         evidence = prediction.get("evidence")
         masked_text = letter["masked_text"]
@@ -840,21 +860,18 @@ class Lotse:
             add_evidence("goal", evidence["goal"],
                          bool(evidence["goal"]) and evidence["goal"]["value"] == summary["goal"])
             add_evidence("letter_date", evidence["letter_date"], True)
-        for position, task in enumerate(summary["tasks"]):
+        for position, (task, step) in enumerate(zip(summary["tasks"], plan)):
             source = evidence["tasks"][task["ref"]] if evidence else None
-            due = (source or {}).get("deadline")
-            basis = ("none" if task["deadline"] is None else
-                     "evidence" if due and due["value"] == task["deadline"] else "unevidenced")
             task_id = uuid.uuid4().hex[:10]
             self.conn.execute(
                 "INSERT INTO card_task (id, card_id, position, action, deadline, deadline_basis)"
                 " VALUES (?, ?, ?, ?, ?, ?)",
-                (task_id, card_id, position, task["action"], task["deadline"], basis))
+                (task_id, card_id, position, task["action"], task["deadline"], step["basis"]))
             if source:
                 add_evidence("action", source["action"],
                              source["action"]["value"] == task["action"], task_id)
-                add_evidence("deadline", due, bool(due) and due["value"] == task["deadline"],
-                             task_id)
+            if step["evidence"]:  # the letter's own quote, or the student's corrected one
+                add_evidence("deadline", step["evidence"], True, task_id)
         return card_id
 
     def _card_for_letter(self, letter_id):
@@ -875,11 +892,31 @@ class Lotse:
             task = dict(row)
             task["evidence"] = [e for e in evidence if e["task_id"] == row["id"]]
             tasks.append(task)
+        end_values = json.loads(card["end_values_json"])
+        original = json.loads(self.conn.execute(
+            "SELECT original_json FROM review_draft WHERE id = ?",
+            (card["draft_id"],)).fetchone()[0])
+        proposal = _upgrade_proposal(original["proposal"])
+        shown = _evidence_view(original["prediction"].get("evidence"))
+        before = {t["ref"]: t for t in proposal["summary"]["tasks"]}
+        for task, final in zip(tasks, end_values["summary"]["tasks"]):  # position == sorted ref
+            was = before.get(final["ref"], {"action": None, "deadline": None})
+            quotes = (shown["tasks"].get(final["ref"]) or {}) if shown else {}
+            task["original"] = {"action": was["action"], "deadline": was["deadline"],
+                                "deadline_quote": (quotes.get("deadline") or {}).get("quote")}
+            task["changed"] = {"action": task["action"] != was["action"],
+                               "deadline": task["deadline"] != was["deadline"]}
         return {"id": card["id"], "letter_id": letter_id, "draft_id": card["draft_id"],
                 "application": {"id": card["application_id"], "name": card["application_name"]},
                 "authority": card["authority"], "sender": card["sender"], "goal": card["goal"],
                 "letter_date": card["letter_date"], "confirmed_at": card["confirmed_at"],
-                "tasks": tasks, "evidence": [e for e in evidence if e["task_id"] is None]}
+                "tasks": tasks, "evidence": [e for e in evidence if e["task_id"] is None],
+                "original": {"summary": proposal["summary"], "authority": proposal["authority"],
+                             "goal": proposal["goal"]},
+                "changed": {"summary": _summary_changed(end_values["summary"],
+                                                        proposal["summary"]),
+                            "authority": end_values["authority"] != proposal["authority"]},
+                "ki_label": KI_LABEL}
 
     def record_usage(self, record):
         """Cost row after a model reply, in its own short transaction (D-24, D-28)."""
@@ -888,6 +925,74 @@ class Lotse:
 
     def close(self):
         self.conn.close()
+
+
+def _summary_changed(current, proposal):
+    """Whether sender, goal or any task action or date differs from the AI proposal."""
+    def essence(summary):
+        return (summary["sender"], summary["goal"],
+                [(t["ref"], t["action"], t["deadline"]) for t in summary["tasks"]])
+    return essence(current) != essence(proposal)
+
+
+def _evidence_view(evidence):
+    """The model's quotes by role, for the form and the confirmed view; None without evidence."""
+    if not evidence:
+        return None
+    pick = lambda e: {"value": e["value"], "quote": e["quote"]} if e else None  # noqa: E731
+    return {"sender": pick(evidence["sender"]), "goal": pick(evidence["goal"]),
+            "letter_date": pick(evidence["letter_date"]),
+            "tasks": {i: {"action": pick(t["action"]), "deadline": pick(t.get("deadline"))}
+                      for i, t in enumerate(evidence["tasks"])}}
+
+
+def _plan_tasks(masked_text, original, cleaned):
+    """Per task the deadline basis and its evidence, checked before anything is written (D-10).
+
+    The date and its quote must agree. A date that differs from the letter's evidenced one is
+    refused unless the student gives a quote from the letter that states exactly that date, or
+    removes the date. Where the letter has no evidenced deadline at all, a date stays possible
+    but is stored as not evidenced.
+    """
+    evidence = original["prediction"].get("evidence")
+    plan = []
+    for task in cleaned["summary"]["tasks"]:
+        source = evidence["tasks"][task["ref"]] if evidence else None
+        due = (source or {}).get("deadline")
+        deadline, quote = task["deadline"], task.get("deadline_quote")
+        if deadline is None:
+            if quote:
+                raise CoreError("Frist: eine Belegstelle ohne Datum gibt es nicht. Gib ein Datum "
+                                "an oder lass die Belegstelle leer.", "summary")
+            plan.append({"basis": "none", "evidence": None})
+        elif quote:
+            plan.append({"basis": "evidence", "evidence": _own_quote(masked_text, quote, deadline)})
+        elif due and due["value"] == deadline:
+            plan.append({"basis": "evidence", "evidence": due})
+        elif due:
+            raise CoreError(
+                f"Frist: Das Datum {deadline} passt nicht zur Belegstelle „{due['quote']}“ (dort "
+                f"steht {due['value']}). Ändere das Datum, gib eine Belegstelle aus dem Brief an, "
+                f"die {deadline} nennt, oder lösche die Frist.", "summary")
+        else:
+            plan.append({"basis": "unevidenced", "evidence": None})
+    return plan
+
+
+def _own_quote(masked_text, quote, deadline):
+    """The student's quote as an evidence entry: literal, unique, stating exactly the date."""
+    hits = masked_text.count(quote)
+    if hits == 0:
+        raise CoreError("Belegstelle: Der Text steht nicht wörtlich im Brief. Kopiere die Stelle "
+                        "aus der Ansicht des Briefs.", "summary")
+    if hits > 1:
+        raise CoreError("Belegstelle: Die Stelle kommt mehrfach im Brief vor. Nimm eine längere "
+                        "Stelle, die nur einmal vorkommt.", "summary")
+    if extractor._quoted_date({"quote": quote}) != deadline:
+        raise CoreError(f"Belegstelle: Sie nennt nicht genau das Datum {deadline}. Eine Stelle "
+                        "mit genau einem Datum, passend zur Frist, ist nötig.", "summary")
+    start = masked_text.index(quote)
+    return {"quote": quote, "start": start, "stop": start + len(quote)}
 
 
 def _authority_suggestion(pred, proposal):

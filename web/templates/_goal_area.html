@@ -1,12 +1,15 @@
 {% set goal = review.current.goal %}
-  <fieldset data-area="goal">
+  <fieldset data-area="goal" data-mode="locked">
     <legend>Antrag</legend>
+{% if review.changed.goal %}
+    <p class="geaendert"><strong>Von dir geändert</strong></p>
+{% endif %}
 {% if review.goal_notice %}
     <p class="fehler" role="status">{{ review.goal_notice }}</p>
 {% endif %}
     <p class="hinweis">{{ review.goal_suggestion.reason }} <strong>{{ review.ki_label }}</strong></p>
     <label>Antrag dieser Behörde
-      <select name="application_choice">
+      <select name="application_choice" disabled>
 {% if goal.mode == "choose" %}
         <option value="" selected>Bitte einen Antrag wählen</option>
 {% endif %}
@@ -17,9 +20,17 @@
       </select>
     </label>
     <label class="neuer-antrag"{% if goal.mode != "new" %} hidden{% endif %}>Name des neuen Antrags
-      <input type="text" name="application_name" value="{{ goal.name if goal.mode == 'new' else review.proposal.goal.name }}" maxlength="300">
+      <input type="text" name="application_name" value="{{ goal.name if goal.mode == 'new' else review.proposal.goal.name }}" maxlength="300" readonly>
     </label>
 {% if review.name_clash %}
     <p class="fehler" role="status">Diese Behörde hat schon den Antrag „{{ review.name_clash.name }}“ ({% if review.name_clash.last_letter_date %}letzter Brief vom {{ review.name_clash.last_letter_date }}{% else %}Briefdatum unbekannt{% endif %}). Wähle ihn aus oder vergib einen anderen Namen.</p>
 {% endif %}
+{% if review.changed.goal %}
+    <details class="original">
+      <summary>Ursprünglicher KI-Vorschlag</summary>
+      <p><strong>{{ review.ki_label }}</strong></p>
+      <p>Neuer Antrag „{{ review.proposal.goal.name }}“</p>
+    </details>
+{% endif %}
+{% include "_area_buttons.html" %}
   </fieldset>

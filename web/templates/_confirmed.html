@@ -3,13 +3,13 @@
   <p class="ki-hinweis"><strong>KI-generiert – bitte Original prüfen</strong></p>
   <dl>
     <dt>Behörde</dt>
-    <dd>{{ card.authority }}</dd>
+    <dd>{{ card.authority }}{% if card.changed.authority %} <strong class="geaendert">Von dir geändert</strong>{% endif %}</dd>
     <dt>Antrag</dt>
     <dd>{{ card.application.name }}</dd>
     <dt>Absender</dt>
-    <dd>{{ card.sender }}</dd>
+    <dd>{{ card.sender }}{% if card.sender != card.original.summary.sender %} <strong class="geaendert">Von dir geändert</strong>{% endif %}</dd>
     <dt>Ziel</dt>
-    <dd>{{ card.goal }}</dd>
+    <dd>{{ card.goal }}{% if card.goal != card.original.summary.goal %} <strong class="geaendert">Von dir geändert</strong>{% endif %}</dd>
     <dt>Briefdatum</dt>
     <dd>{% if card.letter_date %}{{ card.letter_date }}{% else %}nicht belegt{% endif %}</dd>
   </dl>
@@ -17,16 +17,35 @@
 {% for task in card.tasks %}
   <dl>
     <dt>Aufgabe</dt>
-    <dd>{{ task.action }}</dd>
+    <dd>{{ task.action }}{% if task.changed.action %} <strong class="geaendert">Von dir geändert</strong>{% endif %}</dd>
     <dt>Frist</dt>
-    <dd>{% if task.deadline %}{{ task.deadline }}{% if task.deadline_basis != "evidence" %} (ohne Belegstelle bestätigt){% endif %}{% else %}keine Frist gefunden{% endif %}</dd>
+    <dd>{% if task.deadline %}{{ task.deadline }}{% if task.changed.deadline %} <strong class="geaendert">Von dir geändert</strong>{% endif %}{% if task.deadline_basis != "evidence" %} (ohne Belegstelle bestätigt){% endif %}{% else %}keine Frist gefunden{% if task.changed.deadline %} <strong class="geaendert">Von dir geändert</strong>{% endif %}{% endif %}</dd>
 {% for e in task.evidence %}
-    <dt>{% if e.role == "deadline" %}Beleg Frist{% else %}Beleg Aufgabe{% endif %}</dt>
+    <dt>{% if e.role == "deadline" %}Beleg Frist{% else %}Beleg Aufgabe{% endif %} (Schreiben vom {{ e.letter_date or "unbekanntem Datum" }})</dt>
     <dd><blockquote>{{ e.quote }}</blockquote></dd>
 {% endfor %}
   </dl>
+{% if task.changed.action or task.changed.deadline %}
+  <details class="original">
+    <summary>Ursprünglicher KI-Vorschlag</summary>
+    <p><strong>{{ card.ki_label }}</strong></p>
+    <dl>
+      <dt>Aufgabe</dt>
+      <dd>{{ task.original.action }}</dd>
+      <dt>Frist</dt>
+      <dd>{{ task.original.deadline or "keine Frist gefunden" }}{% if task.original.deadline_quote %} <blockquote>{{ task.original.deadline_quote }}</blockquote>{% endif %}</dd>
+    </dl>
+  </details>
+{% endif %}
 {% else %}
   <p>Keine offene Aufgabe bestätigt. Keine Frist gefunden.</p>
 {% endfor %}
+{% if card.changed.authority %}
+  <details class="original">
+    <summary>Ursprünglicher KI-Vorschlag zur Behörde</summary>
+    <p><strong>{{ card.ki_label }}</strong></p>
+    <p>{{ card.original.authority.name }}</p>
+  </details>
+{% endif %}
   <p><a href="/uebersicht">Zur Behördenübersicht</a></p>
 </section>

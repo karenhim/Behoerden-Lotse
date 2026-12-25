@@ -297,7 +297,10 @@ class Handler(BaseHTTPRequestHandler):
             card = lotse.confirm_letter(letter_id, payload["end_values"], version, draft_id)
             return self._html(render("_confirmed.html", card=card))
         state = lotse.review_letter(letter_id, payload["end_values"], version, draft_id)
-        self._json({"ok": True, "version": state["version"], "touched": state["touched"]})
+        # The goal area is rendered again: after an authority change it offers only applications
+        # of the chosen authority, while the other areas stay as the browser shows them.
+        self._json({"ok": True, "version": state["version"], "touched": state["touched"],
+                    "goal_html": render("_goal_area.html", review=state)})
 
     def _correct_letter(self, letter_id):
         if not LETTER_ID.match(letter_id):

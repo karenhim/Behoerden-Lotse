@@ -4,43 +4,88 @@
 {% if message %}
   <p class="fehler" role="alert" tabindex="-1">{{ message }}</p>
 {% endif %}
-  <p class="hinweis">Nichts davon gilt, bis du unten ausdrücklich bestätigst. Du kannst jeden Wert vorher ändern.</p>
+  <p class="hinweis">Nichts davon gilt, bis du unten ausdrücklich bestätigst. Mit „Ändern“ bearbeitest du einen Bereich, die anderen bleiben unberührt.</p>
 {% set summary = review.current.summary %}
-  <fieldset data-area="summary">
+{% set proof = review.evidence %}
+{% set letter_date = (proof.letter_date.value if proof and proof.letter_date else None) %}
+  <fieldset data-area="summary" data-mode="locked">
     <legend>Zusammenfassung</legend>
+{% if review.changed.summary %}
+    <p class="geaendert"><strong>Von dir geändert</strong></p>
+{% endif %}
     <label>Absender
-      <input type="text" name="sender" value="{{ summary.sender }}" maxlength="300" required>
+      <input type="text" name="sender" value="{{ summary.sender }}" maxlength="300" required readonly>
     </label>
     <label>Ziel
-      <input type="text" name="goal_text" value="{{ summary.goal }}" maxlength="300" required>
+      <input type="text" name="goal_text" value="{{ summary.goal }}" maxlength="300" required readonly>
     </label>
+{% if proof and proof.letter_date %}
+    <p class="beleg">Briefdatum {{ proof.letter_date.value }}, Beleg: „{{ proof.letter_date.quote }}“</p>
+{% endif %}
 {% for task in summary.tasks %}
+{% set was = review.original_tasks[task.ref] %}
+{% set quotes = proof.tasks[task.ref] if proof and task.ref in proof.tasks else None %}
     <div class="aufgabe" data-ref="{{ task.ref }}">
       <label>Aufgabe
-        <input type="text" name="action" value="{{ task.action }}" maxlength="500" required>
+        <input type="text" name="action" value="{{ task.action }}" maxlength="500" required readonly>
       </label>
+{% if quotes and quotes.action %}
+      <p class="beleg">Beleg Aufgabe (Schreiben vom {{ letter_date or "unbekanntem Datum" }}): <q>{{ quotes.action.quote }}</q></p>
+{% endif %}
       <label>Frist
-        <input type="date" name="deadline" value="{{ task.deadline or '' }}">
+        <input type="date" name="deadline" value="{{ task.deadline or '' }}" readonly>
       </label>
+{% if was and task.deadline != was.deadline %}
+      <p class="geaendert"><strong>Von dir geändert</strong>: Frist {{ task.deadline or "gelöscht" }}</p>
+{% endif %}
+{% if quotes and quotes.deadline %}
+      <p class="beleg">Beleg Frist (Schreiben vom {{ letter_date or "unbekanntem Datum" }}): <q>{{ quotes.deadline.quote }}</q></p>
+{% endif %}
+      <label>Eigene Belegstelle zur Frist
+        <input type="text" name="deadline_quote" value="{{ task.deadline_quote or '' }}" maxlength="500" readonly>
+      </label>
+      <p class="hinweis">Nur nötig, wenn du ein anderes Datum einträgst: Kopiere die Stelle aus dem Brief, die dieses Datum nennt.</p>
     </div>
 {% else %}
     <p>Keine offene Aufgabe belegt.</p>
 {% endfor %}
+{% if review.changed.summary %}
+    <details class="original">
+      <summary>Ursprünglicher KI-Vorschlag</summary>
+      <p><strong>{{ review.ki_label }}</strong></p>
+      <dl>
+        <dt>Absender</dt>
+        <dd>{{ review.proposal.summary.sender }}</dd>
+        <dt>Ziel</dt>
+        <dd>{{ review.proposal.summary.goal or "kein Ziel belegt" }}</dd>
+{% for task in review.proposal.summary.tasks %}
+        <dt>Aufgabe</dt>
+        <dd>{{ task.action }}</dd>
+        <dt>Frist</dt>
+        <dd>{{ task.deadline or "keine Frist gefunden" }}{% if proof and task.ref in proof.tasks and proof.tasks[task.ref].deadline %} <q>{{ proof.tasks[task.ref].deadline.quote }}</q>{% endif %}</dd>
+{% endfor %}
+      </dl>
+    </details>
+{% endif %}
+{% include "_area_buttons.html" %}
   </fieldset>
-  <fieldset data-area="authority">
+  <fieldset data-area="authority" data-mode="locked">
     <legend>Behörde</legend>
+{% if review.changed.authority %}
+    <p class="geaendert"><strong>Von dir geändert</strong></p>
+{% endif %}
     <p class="hinweis">{{ review.authority_suggestion.reason }} <strong>{{ review.ki_label }}</strong></p>
 {% set authority = review.current.authority %}
 {% set entry_now = review.authorities | selectattr("id", "equalto", authority.id) | first %}
     <label>Behörde aus der Liste
-      <select name="authority_id">
+      <select name="authority_id" disabled>
 {% for entry in review.authorities %}
         <option value="{{ entry.id }}" data-fixed="{{ 1 if entry.fixed_name else 0 }}" data-name="{{ entry.name if entry.fixed_name else '' }}"{% if entry.id == authority.id %} selected{% endif %}>{{ entry.name }}</option>
 {% endfor %}
       </select>
     </label>
     <label>Name der Behörde
-      <input type="text" name="authority" value="{{ authority.name }}" maxlength="300" required{% if entry_now.fixed_name %} readonly{% endif %}>
+      <input type="text" name="authority" value="{{ authority.name }}" maxlength="300" required readonly>
     </label>
     <details>
       <summary>Wofür ist welche Stelle zuständig?</summary>
@@ -51,6 +96,14 @@
 {% endfor %}
       </dl>
     </details>
+{% if review.changed.authority %}
+    <details class="original">
+      <summary>Ursprünglicher KI-Vorschlag</summary>
+      <p><strong>{{ review.ki_label }}</strong></p>
+      <p>{{ review.proposal.authority.name }}</p>
+    </details>
+{% endif %}
+{% include "_area_buttons.html" %}
   </fieldset>
 {% include "_goal_area.html" %}
   <button type="submit" class="knopf">Zusammenfassung und Zuordnung bestätigen</button>
