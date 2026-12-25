@@ -15,6 +15,7 @@ from pathlib import Path
 
 import db
 import privacy
+import evidence
 import extractor
 from extractor import FIELDS
 from grader import normalize_date
@@ -917,6 +918,49 @@ class Lotse:
                                                         proposal["summary"]),
                             "authority": end_values["authority"] != proposal["authority"]},
                 "ki_label": KI_LABEL}
+
+    # --- Zwei Schreiben, ein Antrag (plan 02-06) ------------------------------------------------
+
+    def _application_letters(self, application_id):
+        """Confirmed letters of one application in the shape evidence.build_status expects."""
+        letters = []
+        cards = self.conn.execute(
+            "SELECT c.id AS card_id, c.letter_id, c.letter_date, c.confirmed_at, l.masked_text"
+            " FROM confirmed_card c JOIN letter l ON l.id = c.letter_id"
+            " WHERE c.application_id = ? ORDER BY c.confirmed_at, c.rowid",
+            (application_id,)).fetchall()
+        for order, card in enumerate(cards):
+            tasks = []
+            for task in self.conn.execute(
+                    "SELECT id, action, deadline, deadline_basis FROM card_task WHERE card_id = ?"
+                    " ORDER BY position", (card["card_id"],)):
+                rows = self.conn.execute(
+                    "SELECT role, quote, span_start, span_stop, source_letter_id, letter_date"
+                    " FROM card_evidence WHERE task_id = ? AND card_id = ? ORDER BY id",
+                    (task["id"], card["card_id"])).fetchall()
+                tasks.append({"id": task["id"], "action": task["action"],
+                              "deadline": task["deadline"], "basis": task["deadline_basis"],
+                              "evidence": [{"role": r["role"], "quote": r["quote"],
+                                            "start": r["span_start"], "stop": r["span_stop"],
+                                            "letter_id": r["source_letter_id"],
+                                            "letter_date": r["letter_date"]} for r in rows]})
+            letters.append({"id": card["letter_id"], "date": card["letter_date"], "order": order,
+                            "text": card["masked_text"] or "", "tasks": tasks})
+        return letters
+
+    def application_status(self, application_id):
+        """Open, unclear and received proofs of an application, read from its confirmed cards.
+
+        Nothing is stored: the answer is derived from the cards every time (T-02-11). Letters of
+        other applications never take part, whatever their dates say.
+        """
+        row = self.conn.execute("SELECT id, name, goal FROM application WHERE id = ?",
+                                (application_id,)).fetchone()
+        if row is None:
+            raise NotFound("Unbekannter Antrag.")
+        status = evidence.build_status(self._application_letters(application_id))
+        return {"application": {"id": row["id"], "name": row["name"], "goal": row["goal"]},
+                **status}
 
     def record_usage(self, record):
         """Cost row after a model reply, in its own short transaction (D-24, D-28)."""
