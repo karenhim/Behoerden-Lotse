@@ -249,3 +249,17 @@ def test_legacy_import_skips_reserved_rows(lotse, tmp_path, dry_run):
         assert lotse.import_legacy(source) == {"read": 2, "inserted": 0, "skipped": 2,
                                                "dry_run": False}
         assert [c["source_id"] for c in lotse.memory.all()] == ["alt-dev"]
+
+
+def test_correct_cli_reports_that_a_reserved_letter_is_not_learned(lotse, letter_file, tmp_path,
+                                                                    capsys):
+    import core
+    import correct
+    letter_id = stored_text(lotse, letter_file, texts()["E1"])
+    with pytest.raises(SystemExit) as exit_info:
+        correct.main([letter_id, "--field", "deadline", "--value", "2027-04-29",
+                      "--db", str(tmp_path / "lotse.db")])
+    assert exit_info.value.code == 1
+    out = capsys.readouterr().out
+    assert core.RESERVED_MESSAGE in out and "Gespeichert" not in out
+    assert rows_of(lotse, "corrections") == 0

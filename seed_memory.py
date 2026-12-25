@@ -9,6 +9,7 @@ letter's own corrections while testing it, so the gain comes only from *other*,
 similar letters (leave-one-out), never from replaying the answer.
 
 Die erzeugten Korrekturen sind synthetisch und werden als Altbestand markiert, nie als Nutzerdaten.
+Briefe des eingefrorenen BAföG-Testteils werden nicht übernommen (Memory.add lehnt sie ab).
 """
 import argparse
 
@@ -25,10 +26,10 @@ def seed(tag, memory, gold_path=None):
     for m in mistakes(load_traces(tag)):
         if (m["id"], m["field"]) in existing or m["id"] not in texts:
             continue
-        memory.add(source_id=m["id"], letter_type=m["letter_type"],
-                   masked_text=mask(texts[m["id"]]), field=m["field"],
-                   wrong=m["predicted"], right=m["gold"], origin="legacy")
-        added += 1
+        stored = memory.add(source_id=m["id"], letter_type=m["letter_type"],
+                            masked_text=mask(texts[m["id"]]), field=m["field"],
+                            wrong=m["predicted"], right=m["gold"], origin="legacy")
+        added += int(stored)  # a reserved test letter is refused by Memory.add
     return added
 
 

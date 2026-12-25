@@ -12,6 +12,7 @@ inflated by the memory simply handing back the answer.
 import sqlite3
 import time
 
+import bafoeg_holdout
 import db
 
 
@@ -26,6 +27,9 @@ class Memory:
 
     def add(self, *, source_id, letter_type, masked_text, field, wrong, right,
             letter_id=None, origin="user"):
+        """Store one correction; False (nothing written) for a reserved test letter (T-02-15)."""
+        if bafoeg_holdout.is_holdout(masked_text):
+            return False
         self.db.execute(
             "INSERT INTO corrections (source_id, letter_type, masked_text, field, wrong, right,"
             " created_at, origin, letter_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
@@ -34,13 +38,17 @@ class Memory:
             (source_id, letter_type, masked_text, field,
              None if wrong is None else str(wrong), None if right is None else str(right),
              time.strftime("%Y-%m-%dT%H:%M:%S"), origin, letter_id))
+        return True
 
     def close(self):
         if self._owns:
             self.db.close()
 
     def all(self):
-        return [dict(r) for r in self.db.execute("SELECT * FROM corrections ORDER BY id")]
+        """Every correction that may be retrieved: rows of a reserved test letter that were stored
+        before the filter existed stay in the file but are never handed out (search, reflection)."""
+        return [dict(r) for r in self.db.execute("SELECT * FROM corrections ORDER BY id")
+                if not bafoeg_holdout.is_holdout(r["masked_text"])]
 
     def count(self):
         return self.db.execute("SELECT COUNT(*) FROM corrections").fetchone()[0]

@@ -14,6 +14,7 @@ from datetime import date
 from functools import lru_cache
 from pathlib import Path
 
+import bafoeg_holdout
 import db
 import privacy
 import evidence
@@ -28,6 +29,8 @@ import pipeline
 SEND_REQUIRED_MESSAGE = "Ohne Senden kann der Lotse den Brief nicht lesen."
 LEARN_REQUIRED_MESSAGE = ("Für diesen Brief liegt keine Einwilligung zum Lernen vor. "
                           "Es wurde nichts gespeichert.")
+RESERVED_MESSAGE = ("Dieser Brief gehört zum geschützten Testteil und wird nicht zum Lernen "
+                    "verwendet. Es wurde nichts gespeichert.")
 NOT_STORED_MESSAGE = ("Dieser Brief wurde nicht gespeichert. Ohne Speichern gibt es nichts zu "
                       "bestätigen.")
 KI_LABEL = "KI-generiert – bitte Original prüfen"
@@ -467,6 +470,10 @@ class Lotse:
         if right is not None:
             right = privacy.mask(right)  # typed corrections are stored masked too (DATA-03)
         wrong = json.loads(row["pred_json"])[field]
+        if bafoeg_holdout.is_holdout(row["masked_text"]):  # reserved test letter: no learning (T-02-15)
+            return {"letter_id": letter_id, "field": field, "wrong": wrong, "right": right,
+                    "saved": False, "message": RESERVED_MESSAGE,
+                    "memory_size": self.memory.count()}
         with db.tx(self.conn):
             self.memory.add(source_id=f"user-{letter_id}", letter_type=row["letter_type"],
                             masked_text=row["masked_text"], field=field, wrong=wrong,
@@ -592,12 +599,18 @@ class Lotse:
         finally:
             source.close()
 
+        # Rows of the frozen BAföG test part are never taken over (T-02-15); they count as skipped.
+        reserved = [bafoeg_holdout.is_holdout(row[2]) for row in rows]
+        rows = [tuple(row) for row in rows]
+
         if dry_run:  # count what would be inserted; write nothing
             known = {(r["source_id"], r["field"]) for r in
                      self.conn.execute("SELECT source_id, field FROM corrections")}
             fresh, seen = 0, set()
-            for row in rows:
+            for row, blocked in zip(rows, reserved):
                 key = (row[0], row[3])
+                if blocked:
+                    continue
                 if row[0] is None or (key not in known and key not in seen):
                     fresh += 1
                 seen.add(key)
@@ -609,7 +622,8 @@ class Lotse:
             self.conn.executemany(
                 "INSERT INTO corrections (source_id, letter_type, masked_text, field, wrong,"
                 " right, created_at, origin) VALUES (?, ?, ?, ?, ?, ?, ?, 'legacy')"
-                " ON CONFLICT(source_id, field) DO NOTHING", [tuple(r) for r in rows])
+                " ON CONFLICT(source_id, field) DO NOTHING",
+                [row for row, blocked in zip(rows, reserved) if not blocked])
             inserted = self.memory.count() - before
         return {"read": len(rows), "inserted": inserted, "skipped": len(rows) - inserted,
                 "dry_run": False}

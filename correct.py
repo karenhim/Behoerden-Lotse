@@ -31,6 +31,9 @@ def main(argv=None):
         raise SystemExit(1)
     finally:
         lotse.close()
+    if not out["saved"]:
+        print(out["message"])
+        raise SystemExit(1)
     print(f"Gespeichert im Korrektur-Gedächtnis: {out['field']} = {out['right']}")
 
 

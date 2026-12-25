@@ -378,6 +378,8 @@ class Handler(BaseHTTPRequestHandler):
         if not isinstance(field, str) or not isinstance(value, str):
             return self._json({"error": "Ungültige Anfrage."}, 400)
         result = STATE["lotse"].correct_letter(letter_id, field, value)
+        if not result["saved"]:
+            return self._json({"error": result["message"]}, 409)
         self._json({"ok": True, "message": "Gespeichert im Korrektur-Gedächtnis.",
                     "right": result["right"]})
 
