@@ -2,18 +2,18 @@
 gsd_state_version: "1.0"
 current_phase: 02
 current_phase_name: Brief, Behörde, Ziel und Karte
-current_plan: 6
+current_plan: 7
 status: executing
-stopped_at: Completed 02-05-PLAN.md
-last_updated: "2026-12-25T18:34:19.344Z"
+stopped_at: Completed 02-06-PLAN.md
+last_updated: "2026-12-25T19:04:11.476Z"
 last_activity: 2026-12-25
 last_activity_desc: Phase 01 complete, transitioned to Phase 2
-state_head: f5349a60823dddef869dbaaef47a69c4ed71e6ad
+state_head: 7a3795856eef594c9b972fdd7820657a0a9c7578
 progress:
   total_phases: 4
   completed_phases: 1
   total_plans: 19
-  completed_plans: 16
+  completed_plans: 17
   percent: 25
 ---
 
@@ -29,7 +29,7 @@ See: .planning/PROJECT.md (updated 2026-12-18)
 ## Current Position
 
 Phase: 02 (Brief, Behörde, Ziel und Karte) — EXECUTING
-Current Plan: 6
+Current Plan: 7
 Total Plans in Phase: 8
 Status: Ready to execute
 Last activity: 2026-12-25 — 02-03 abgeschlossen (Fachfreigabe M1–M8 durch Karen)
@@ -72,6 +72,7 @@ Progress: [███░░░░░░░] 25%
 | Phase 02 P03 | mehrere Sitzungen (Checkpoint 22.–25.12.) | 3 tasks | 6 files |
 | Phase 02 P04 | 18min | 3 tasks | 13 files |
 | Phase 02 P05 | 22min | 2 tasks | 11 files |
+| Phase 02 P06 | 27min | 3 tasks | 13 files |
 
 ## Accumulated Context
 
@@ -105,6 +106,7 @@ Aktuelle Entscheidungen für die Arbeit:
 - [Phase 02]: 02-03: Karen hat M1–M8 am 2026-12-25 fachlich freigegeben; M2 an direkten BAföG-Digital-Link angepasst, M7 mit Empfehlung zwei Monate vor Ablauf — Fachliche Zweitprüfung laut Plan 02-03
 - [Phase 02]: 02-04: Speicher additiv (Migration 002, Altbestand als legacy_unreviewed abgeleitet, Bestätigung atomar in einer Transaktion) — Entscheidung Karen 2026-12-25
 - [Phase 02]: 02-05: Behörde aus fester Liste (5 Einträge), Antragsname mit Semester nur bei eindeutigem Beleg, widersprüchliches Datum wird abgewiesen statt unbelegt gespeichert — Umsetzung der Phase-2-Entscheidungen
+- [Phase 02]: 02-06: Übersicht zeigt offene Aufgabe, Frist und beide Briefzitate; Quellen nur bei passender Freigabe-SHA; Kalender nur aus bestätigten, belegten Fristen — USP Phase 2
 
 ### Pending Todos
 
@@ -118,6 +120,7 @@ None yet.
 - [Phase 3] Nutzungsbedingungen von bafög.de und studierendenWERK BERLIN klären (Teamentscheidung); wer gibt Quellenänderungen fachlich frei
 - [Phase 4] Aufbewahrung beim Modellanbieter bestätigen; AI-Act-Fristen vor jeder Nennung auf EUR-Lex prüfen
 - [Dokumente] REQUIREMENTS.md und das gemeinsame Gedächtnis nannten 41 v1-Anforderungen, tatsächlich sind es 40 (7 + 5 + 5 + 4 + 4 + 6 + 7 + 2); in REQUIREMENTS.md korrigiert
+- Offene Entscheidung: Migration 003 für Bestätigung einer nachträglich aktualisierten Frist (Erstbrief nach Folgebrief bestätigt, nicht über gezieltes Hinzufügen)
 
 ### Quick Tasks Completed
 
@@ -135,6 +138,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-25T18:34:18.780Z
-Stopped at: Completed 02-05-PLAN.md
+Last session: 2026-12-25T19:04:10.855Z
+Stopped at: Completed 02-06-PLAN.md
 Resume file: None

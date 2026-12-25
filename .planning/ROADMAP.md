@@ -88,7 +88,7 @@ Plans:
 - [x] 02-05-PLAN.md — Behördenwahl, Antragswahl und Korrektur
 
 **Wave 4** *(blocked on Wave 3 completion)*
-- [ ] 02-06-PLAN.md — Briefübergreifende Belege und Kalenderexport
+- [x] 02-06-PLAN.md — Briefübergreifende Belege und Kalenderexport
 
 **Wave 5** *(blocked on Wave 4 completion)*
 - [ ] 02-07-PLAN.md — Lernereignisse mit Einwilligung
@@ -158,6 +158,6 @@ Statuswörter bleiben englisch, damit die GSD-Werkzeuge die Tabelle fortschreibe
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Fundament | 11/11 | Complete    | 2026-12-20 |
-| 2. Brief, Behörde, Ziel und Karte | 5/8 | In Progress | - |
+| 2. Brief, Behörde, Ziel und Karte | 6/8 | In Progress | - |
 | 3. Quellenabruf, Freigabe und Meilenstein-Vorschlag | 0/0 | Not started | - |
 | 4. Lern-Dashboard und Belege | 0/0 | Not started | - |
