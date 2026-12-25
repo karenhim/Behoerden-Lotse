@@ -4,14 +4,23 @@ Alle Tests laufen offline gegen echte temporäre SQLite-Dateien. Der Kern liefer
 Version selbst; der Browser sendet nur Endwerte, IDs und die Versionskennung.
 """
 import json
+import re
 import sqlite3
 from copy import deepcopy
+from pathlib import Path
 
 import pytest
 
 import core
 import db
 import test_evidence as ev
+
+ROOT = Path(__file__).resolve().parent.parent
+STW = "stw-berlin-bafoeg"
+STW_NAME = "BAföG-Amt des studierendenWERKs BERLIN"
+BVA_NAME = "Bundesverwaltungsamt (BVA) Köln"
+SEMESTER = "Sommersemester 2027"
+SEMESTER_NAME = "BAföG · Sommersemester 2027"
 
 
 @pytest.fixture
@@ -47,8 +56,8 @@ def test_upload_creates_only_an_open_draft_never_a_card(lotse, stored):
     assert state["status"] == "draft" and state["version"] == 1 and state["card"] is None
     assert state["proposal"]["summary"]["sender"] == ev.SENDER
     assert state["proposal"]["summary"]["tasks"][0]["deadline"] == "2027-04-29"
-    assert state["proposal"]["authority"] == {"name": ev.SENDER}
-    assert state["proposal"]["goal"] == {"mode": "new", "name": "BAföG-Antrag"}
+    assert state["proposal"]["authority"] == {"id": STW, "name": STW_NAME}
+    assert state["proposal"]["goal"] == {"mode": "new", "name": SEMESTER_NAME}
     assert state["current"] == state["proposal"]  # nothing edited yet
     assert state["ki_label"] == "KI-generiert – bitte Original prüfen"
     assert counts(lotse.conn) == {"application": 0, "confirmed_card": 0, "card_task": 0,
@@ -77,7 +86,7 @@ def test_confirm_creates_exactly_one_card_in_the_chosen_application(lotse, store
     state, values = final_values(lotse, stored["id"])
     card = lotse.confirm_letter(stored["id"], values, state["version"], draft_id=state["draft_id"])
 
-    assert card["application"]["name"] == "BAföG-Antrag" and card["authority"] == ev.SENDER
+    assert card["application"]["name"] == SEMESTER_NAME and card["authority"] == STW_NAME
     assert card["sender"] == ev.SENDER and card["goal"] == ev.GOAL
     assert card["letter_date"] == "2027-04-08" and card["already_confirmed"] is False
     assert [(t["action"], t["deadline"], t["deadline_basis"], t["receipt_status"])
@@ -160,7 +169,7 @@ def test_second_session_with_different_values_conflicts_identical_values_repeat(
     try:
         first = lotse.confirm_letter(stored["id"], values, state["version"])
         changed = deepcopy(values)
-        changed["authority"]["name"] = "Anderes Amt"
+        changed["authority"] = {"id": "sonstige", "name": "Anderes Amt"}
         with pytest.raises(core.ConflictError):
             rival.confirm_letter(stored["id"], changed, state["version"])
         same = rival.confirm_letter(stored["id"], deepcopy(values), state["version"])
@@ -222,6 +231,14 @@ BAD_VALUES = {
     "missing_area": lambda v: v.pop("goal"),
     "unknown_application": lambda v: v.__setitem__(
         "goal", {"mode": "existing", "application_id": "ffffffffff"}),
+    "authority_without_id": lambda v: v["authority"].pop("id"),
+    "authority_unknown_id": lambda v: v["authority"].__setitem__("id", "gibt-es-nicht"),
+    "authority_forged_name": lambda v: v["authority"].__setitem__("name", "Anderes Amt"),
+    "free_name_copies_a_listed_authority": lambda v: v.__setitem__(
+        "authority", {"id": "sonstige", "name": "  bundesverwaltungsamt (bva)  köln "}),
+    "not_listed_without_name": lambda v: v.__setitem__(
+        "authority", {"id": "nicht-in-der-liste", "name": "  "}),
+    "goal_left_undecided": lambda v: v.__setitem__("goal", {"mode": "choose"}),
 }
 
 
@@ -247,7 +264,7 @@ def test_application_of_another_authority_cannot_be_combined(lotse, stored, tmp_
     file.write_text(second_text, encoding="utf-8")
     result = lotse.start_letter(file, send=True, store=True, learn=False)
     state2, values2 = final_values(lotse, result["id"])
-    assert values2["authority"] == {"name": "Hochschule Testhausen"}
+    assert values2["authority"] == {"id": "hochschule", "name": "Hochschule Testhausen"}
     values2["goal"] = {"mode": "existing", "application_id": foreign}
     with pytest.raises(core.CoreError, match="Behörde"):
         lotse.confirm_letter(result["id"], values2, state2["version"])
@@ -284,10 +301,10 @@ def test_application_name_is_unique_per_authority_after_normalisation(lotse, sto
     lotse.llm = ev.Model(ev.evidence(), ev.LETTER + "\nZweites Schreiben.")
     second = lotse.start_letter(path, send=True, store=True, learn=False)
     state2, values2 = final_values(lotse, second["id"])
-    values2["goal"] = {"mode": "new", "name": "  bafög-ANTRAG "}
+    values2["goal"] = {"mode": "new", "name": "  bafög · SOMMERSEMESTER  2027 "}
     with pytest.raises(core.ConflictError) as err:
         lotse.confirm_letter(second["id"], values2, state2["version"])
-    assert "BAföG-Antrag" in err.value.message  # the form keeps the name and shows the clash
+    assert SEMESTER_NAME in err.value.message  # the form keeps the name and shows the clash
     assert count(lotse.conn, "application") == 1 and count(lotse.conn, "confirmed_card") == 1
     assert lotse.review_state(second["id"])["status"] == "draft"
 
@@ -397,8 +414,8 @@ def test_overview_distinguishes_draft_and_confirmed(lotse, stored, tmp_path):
     state, values = final_values(lotse, stored["id"])
     lotse.confirm_letter(stored["id"], values, state["version"])
     row = lotse.overview()[0]
-    assert row["status"] == "confirmed" and row["application"] == "BAföG-Antrag"
-    assert row["authority"] == ev.SENDER
+    assert row["status"] == "confirmed" and row["application"] == SEMESTER_NAME
+    assert row["authority"] == STW_NAME
 
 
 def test_existing_core_correction_stays_available_for_core_and_cli_callers(lotse, stored):
@@ -408,10 +425,256 @@ def test_existing_core_correction_stays_available_for_core_and_cli_callers(lotse
     assert lotse.review_state(stored["id"])["status"] == "draft"
 
 
+# --- Behörde und Antrag nachvollziehbar vorschlagen (02-05, D-05 bis D-08) ------------------------
+
+def store(lotse, tmp_path, *, text=None, sender=None, evidence=None, name="brief.txt"):
+    """Store one more letter. `sender` renames the sender line, `evidence` replaces the model card."""
+    text = ev.LETTER if text is None else text
+    proposal = evidence or ev.evidence()
+    if sender:
+        text = text.replace(ev.SENDER, sender)
+        proposal = _other_evidence(sender)
+    lotse.llm = ev.Model(proposal, text)
+    path = tmp_path / name
+    path.write_text(text, encoding="utf-8")
+    return lotse.start_letter(path, send=True, store=True, learn=False)
+
+
+def confirm(lotse, letter_id, goal=None):
+    state = lotse.review_state(letter_id)
+    values = deepcopy(state["current"])
+    if goal is not None:
+        values["goal"] = goal
+    return lotse.confirm_letter(letter_id, values, state["version"], draft_id=state["draft_id"])
+
+
+def test_catalog_has_stable_ids_names_aliases_and_responsibility():
+    catalog = json.loads((ROOT / "resources" / "bafoeg" / "authorities.json")
+                         .read_text(encoding="utf-8"))["authorities"]
+    ids = [entry["id"] for entry in catalog]
+    assert len(ids) == len(set(ids))
+    assert {STW, "bva-koeln", "hochschule", "sonstige", core.NOT_LISTED_ID} <= set(ids)
+    assert all(entry["name"] and entry["responsibility"] and isinstance(entry["aliases"], list)
+               for entry in catalog)
+    assert next(entry for entry in catalog if entry["id"] == STW)["name"] == STW_NAME
+    assert next(entry for entry in catalog if entry["id"] == "bva-koeln")["name"] == BVA_NAME
+
+
+def test_authority_is_suggested_from_the_evidenced_sender_and_the_basis_is_shown(lotse, stored):
+    state = lotse.review_state(stored["id"])
+    assert state["proposal"]["authority"] == {"id": STW, "name": STW_NAME}
+    suggestion = state["authority_suggestion"]
+    assert suggestion["id"] == STW
+    assert ev.SENDER in suggestion["reason"] and "Liste" in suggestion["reason"]
+    assert suggestion["quote"] == f"Absender: {ev.SENDER} (fiktive Teststelle)"
+    assert [a["id"] for a in state["authorities"]] == [
+        STW, "bva-koeln", "hochschule", "sonstige", core.NOT_LISTED_ID]
+    assert all(a["name"] and a["responsibility"] for a in state["authorities"])
+    assert counts(lotse.conn) == {t: 0 for t in CARD_TABLES}  # a suggestion assigns nothing
+
+
+@pytest.mark.parametrize("sender,authority_id,authority_name", [
+    ("Bundesverwaltungsamt Köln", "bva-koeln", BVA_NAME),
+    ("BVA Köln", "bva-koeln", BVA_NAME),
+    ("Studierendenwerk Berlin, BAföG-Amt", STW, STW_NAME),
+    ("Hochschule Testhausen", "hochschule", "Hochschule Testhausen"),
+    ("Technische Universität Testhausen", "hochschule", "Technische Universität Testhausen"),
+    ("Finanzamt Mitte", core.NOT_LISTED_ID, "Finanzamt Mitte"),
+    ("Bundesverwaltungsamtshausen", core.NOT_LISTED_ID, "Bundesverwaltungsamtshausen"),
+])
+def test_known_and_unknown_senders_map_to_distinguishable_entries(lotse, tmp_path, sender,
+                                                                   authority_id, authority_name):
+    result = store(lotse, tmp_path, sender=sender)
+    state = lotse.review_state(result["id"])
+    assert state["proposal"]["authority"] == {"id": authority_id, "name": authority_name}
+    assert state["current"]["authority"] == state["proposal"]["authority"]
+    if authority_id == core.NOT_LISTED_ID:  # an unknown sender is led, explicitly selectable
+        assert "nicht in der Liste" in state["authority_suggestion"]["reason"]
+        assert core.NOT_LISTED_ID in [a["id"] for a in state["authorities"]]
+        assert state["authority_suggestion"]["quote"] == f"Absender: {sender} (fiktive Teststelle)"
+
+
+def test_unknown_sender_can_be_confirmed_explicitly_as_not_listed(lotse, tmp_path):
+    result = store(lotse, tmp_path, sender="Finanzamt Mitte")
+    card = confirm(lotse, result["id"])
+    assert card["authority"] == "Finanzamt Mitte"
+    assert lotse.review_state(result["id"])["status"] == "confirmed"
+
+
+def test_switching_to_another_listed_entry_is_possible(lotse, stored):
+    state, values = final_values(lotse, stored["id"])
+    values["authority"] = {"id": "bva-koeln", "name": BVA_NAME}
+    card = lotse.confirm_letter(stored["id"], values, state["version"])
+    assert card["authority"] == BVA_NAME
+
+
+def test_semester_from_the_letter_names_the_proposal_and_gives_the_reason(lotse, stored):
+    state = lotse.review_state(stored["id"])
+    assert state["proposal"]["goal"] == {"mode": "new", "name": SEMESTER_NAME}
+    assert state["current"]["goal"] == state["proposal"]["goal"]
+    suggestion = state["goal_suggestion"]
+    assert suggestion["semester"] == SEMESTER and suggestion["tie"] is False
+    assert SEMESTER in suggestion["reason"] and suggestion["quote"] == SEMESTER
+    assert state["semesters"] == [SEMESTER]
+
+
+@pytest.mark.parametrize("edit,expected_name,expected_semester", [
+    (lambda t: t.replace("Sommersemester 2027", "Semester"), "BAföG-Antrag", None),
+    (lambda t: t + "\nAußerdem Wintersemester 2026/27.", "BAföG-Antrag", None),
+    (lambda t: t.replace("Sommersemester 2027", "Wintersemester 2026/2027"),
+     "BAföG · Wintersemester 2026/27", "Wintersemester 2026/27"),
+    (lambda t: t.replace("Sommersemester 2027", "Wintersemester 2026"),
+     "BAföG · Wintersemester 2026/27", "Wintersemester 2026/27"),
+    (lambda t: t.replace("Sommersemester 2027", "Wintersemester 2026/28"),
+     "BAföG-Antrag", None),
+])
+def test_no_semester_is_invented(lotse, tmp_path, edit, expected_name, expected_semester):
+    result = store(lotse, tmp_path, text=edit(ev.LETTER))
+    state = lotse.review_state(result["id"])
+    assert state["proposal"]["goal"] == {"mode": "new", "name": expected_name}
+    assert state["goal_suggestion"]["semester"] == expected_semester
+    if expected_semester is None:
+        assert "kein eindeutiges Semester" in state["goal_suggestion"]["reason"]
+
+
+def test_existing_application_with_the_evidenced_semester_comes_first(lotse, stored, tmp_path):
+    first = confirm(lotse, stored["id"])
+    app_id = first["application"]["id"]
+    second = store(lotse, tmp_path, text=ev.LETTER + "\nZweites Schreiben.")
+    state = lotse.review_state(second["id"])
+    assert state["current"]["goal"] == {"mode": "existing", "application_id": app_id}
+    suggestion = state["goal_suggestion"]
+    assert suggestion["application_id"] == app_id and suggestion["tie"] is False
+    assert SEMESTER in suggestion["reason"] and SEMESTER_NAME in suggestion["reason"]
+    assert [(a["id"], a["name"], a["last_letter_date"]) for a in state["applications"]] == [
+        (app_id, SEMESTER_NAME, "2027-04-08")]
+    assert state["proposal"]["goal"] == {"mode": "new", "name": SEMESTER_NAME}  # AI value unchanged
+    assert count(lotse.conn, "confirmed_card") == 1  # nothing assigned before confirming
+
+
+def test_application_of_another_semester_stays_selectable_but_is_not_suggested(lotse, tmp_path):
+    winter = ev.LETTER.replace("Sommersemester 2027", "Wintersemester 2026/27")
+    first = confirm(lotse, store(lotse, tmp_path, text=winter)["id"])
+    second = store(lotse, tmp_path, text=ev.LETTER + "\nZweites Schreiben.")
+    state = lotse.review_state(second["id"])
+    assert state["current"]["goal"] == {"mode": "new", "name": SEMESTER_NAME}
+    assert state["goal_suggestion"]["application_id"] is None
+    assert [a["id"] for a in state["applications"]] == [first["application"]["id"]]
+
+
+def test_an_application_is_matched_by_the_semester_of_its_confirmed_letters(lotse, stored,
+                                                                           tmp_path):
+    first = confirm(lotse, stored["id"], goal={"mode": "new", "name": "Mein Antrag"})
+    second = store(lotse, tmp_path, text=ev.LETTER + "\nZweites Schreiben.")
+    state = lotse.review_state(second["id"])
+    assert state["current"]["goal"] == {"mode": "existing",
+                                        "application_id": first["application"]["id"]}
+
+
+def test_two_equally_good_applications_need_an_active_choice(lotse, stored, tmp_path):
+    first = confirm(lotse, stored["id"])
+    other = store(lotse, tmp_path, text=ev.LETTER + "\nB")
+    second = confirm(lotse, other["id"], goal={"mode": "new",
+                                               "name": f"Zweitantrag {SEMESTER}"})
+    third = store(lotse, tmp_path, text=ev.LETTER + "\nC")
+    state = lotse.review_state(third["id"])
+    ids = {first["application"]["id"], second["application"]["id"]}
+    assert state["goal_suggestion"]["tie"] is True
+    assert state["current"]["goal"] == {"mode": "choose"}
+    assert {a["id"] for a in state["applications"]} == ids
+    before = counts(lotse.conn)
+    with pytest.raises(core.CoreError) as err:  # never assigned silently
+        lotse.confirm_letter(third["id"], deepcopy(state["current"]), state["version"])
+    assert err.value.area == "goal"
+    assert counts(lotse.conn) == before and lotse.review_state(third["id"])["status"] == "draft"
+    card = confirm(lotse, third["id"], goal={"mode": "existing",
+                                             "application_id": second["application"]["id"]})
+    assert card["application"]["id"] == second["application"]["id"]
+
+
+def test_application_without_an_evidenced_letter_date_is_marked_unknown(lotse, tmp_path):
+    proposal = ev.evidence()
+    proposal["letter_date"] = None
+    first = confirm(lotse, store(lotse, tmp_path, evidence=proposal)["id"])
+    assert first["letter_date"] is None
+    second = store(lotse, tmp_path, text=ev.LETTER + "\nZweites Schreiben.")
+    state = lotse.review_state(second["id"])
+    assert [a["last_letter_date"] for a in state["applications"]] == [None]
+
+
+def test_last_letter_date_is_the_latest_evidenced_one(lotse, stored, tmp_path):
+    first = confirm(lotse, stored["id"])
+    later = ev.evidence()
+    later["letter_date"] = ev.candidate("2027-04-20", "Datum: 20. April 2027")
+    other = store(lotse, tmp_path, text=ev.LETTER.replace("Datum: 8. April", "Datum: 20. April")
+                  + "\nB", evidence=later)
+    confirm(lotse, other["id"], goal={"mode": "existing",
+                                      "application_id": first["application"]["id"]})
+    third = store(lotse, tmp_path, text=ev.LETTER + "\nC")
+    state = lotse.review_state(third["id"])
+    assert [a["last_letter_date"] for a in state["applications"]] == ["2027-04-20"]
+
+
+def test_name_clash_in_the_same_authority_is_visible_before_confirming(lotse, stored, tmp_path):
+    first = confirm(lotse, stored["id"])
+    second = store(lotse, tmp_path, text=ev.LETTER + "\nZweites Schreiben.")
+    typed = {"mode": "new", "name": "  bafög · SOMMERSEMESTER  2027 "}
+    updated = lotse.review_letter(second["id"], {"goal": typed}, 1)
+    assert updated["name_clash"] == {"id": first["application"]["id"], "name": SEMESTER_NAME,
+                                     "last_letter_date": "2027-04-08"}
+    values = deepcopy(updated["current"])
+    values["summary"]["goal"] = "Mein Ziel bleibt erhalten"
+    with pytest.raises(core.ConflictError) as err:
+        lotse.confirm_letter(second["id"], values, updated["version"])
+    assert SEMESTER_NAME in err.value.message and err.value.area == "goal"
+    kept = err.value.state["current"]  # the form keeps what was typed, not only stored values
+    assert kept["goal"] == {"mode": "new", "name": "bafög · SOMMERSEMESTER 2027"}
+    assert kept["summary"]["goal"] == "Mein Ziel bleibt erhalten"
+    assert count(lotse.conn, "application") == 1 and count(lotse.conn, "confirmed_card") == 1
+
+
+def test_same_name_in_another_authority_is_no_clash(lotse, stored, tmp_path):
+    confirm(lotse, stored["id"])
+    other = store(lotse, tmp_path, sender="Hochschule Testhausen", text=ev.LETTER + "\nB")
+    state = lotse.review_state(other["id"])
+    assert state["name_clash"] is None and state["applications"] == []
+    assert confirm(lotse, other["id"])["application"]["name"] == SEMESTER_NAME
+    assert count(lotse.conn, "application") == 2
+
+
+def test_parallel_creation_of_the_same_name_is_caught_at_the_commit(lotse, stored):
+    state, values = final_values(lotse, stored["id"])
+    lotse.conn.execute(  # a rival transaction that creates the same name just before ours
+        "CREATE TRIGGER rival BEFORE INSERT ON application BEGIN INSERT INTO application"
+        " (id, authority, authority_key, name, name_key, goal, created_at) VALUES"
+        " ('rival00001', NEW.authority, NEW.authority_key, NEW.name, NEW.name_key, 'x', 'jetzt');"
+        " END")
+    with pytest.raises(core.ConflictError):
+        lotse.confirm_letter(stored["id"], values, state["version"])
+    assert lotse.conn.in_transaction is False
+    assert counts(lotse.conn) == {t: 0 for t in CARD_TABLES}
+    assert lotse.review_state(stored["id"])["status"] == "draft"
+
+
+def test_old_draft_without_authority_id_is_upgraded_on_reading(lotse, stored):
+    row = lotse.conn.execute("SELECT id, original_json FROM review_draft").fetchone()
+    original = json.loads(row["original_json"])
+    original["proposal"]["authority"] = {"name": ev.SENDER}  # as stored by plan 02-04
+    original["proposal"]["goal"] = {"mode": "new", "name": "BAföG-Antrag"}
+    lotse.conn.execute("DROP TRIGGER trg_draft_original_immutable")
+    lotse.conn.execute("UPDATE review_draft SET original_json = ? WHERE id = ?",
+                       (json.dumps(original), row["id"]))
+    state = lotse.review_state(stored["id"])
+    assert state["proposal"]["authority"] == {"id": STW, "name": STW_NAME}
+    assert state["current"]["authority"] == {"id": STW, "name": STW_NAME}
+    assert lotse.confirm_letter(stored["id"], deepcopy(state["current"]),
+                                state["version"])["authority"] == STW_NAME
+
+
 # --- Über den bestehenden Upload erreichbar (HTTP) ----------------------------------------------
 
-def upload_fragment(web, *, store=True, learn=True, letter=ev.LETTER):
-    web.lotse.llm = ev.Model(ev.evidence(), letter)
+def upload_fragment(web, *, store=True, learn=True, letter=ev.LETTER, proposal=None):
+    web.lotse.llm = ev.Model(proposal or ev.evidence(), letter)
     status, headers, body = web.request(
         "POST", f"/api/letters?send=1&store={int(store)}&learn={int(learn)}", body=letter.encode(),
         headers={"X-Filename": "brief.txt"})
@@ -461,7 +724,7 @@ def test_deliberate_confirm_returns_the_card_with_authority_and_application(web)
     status, headers, body = post_json(web, f"/api/letters/{letter_id}/confirm", payload)
     html = body.decode("utf-8")
     assert status == 200 and headers["content-type"].startswith("text/html"), html
-    assert "Bestätigt" in html and ev.SENDER in html and "BAföG-Antrag" in html
+    assert "Bestätigt" in html and ev.SENDER in html and SEMESTER_NAME in html
     assert ev.ACTION in html and "2027-04-29" in html and ev.DUE in html  # task, date and quote
     assert 'href="/uebersicht"' in html
     assert count(web.lotse.conn, "confirmed_card") == 1 and count(web.lotse.conn, "card_task") == 1
@@ -575,4 +838,86 @@ def test_overview_shows_the_review_status(web):
     post_json(web, f"/api/letters/{letter_id}/confirm", payload)
     _, _, body = web.request("GET", "/uebersicht")
     html = body.decode("utf-8")
-    assert "Bestätigt" in html and "BAföG-Antrag" in html
+    assert "Bestätigt" in html and SEMESTER_NAME in html
+
+
+# --- Behörde und Antrag im gewöhnlichen Formular (HTTP, 02-05) ---------------------------------
+
+def test_form_shows_the_authority_list_and_the_basis_of_the_suggestion(web):
+    html = upload_fragment(web)
+    assert 'name="authority_id"' in html
+    for name in (STW_NAME, BVA_NAME, "Hochschule", "Sonstige", "Nicht in der Liste"):
+        assert name in html
+    assert re.search(r'<option value="stw-berlin-bafoeg"[^>]*selected', html)
+    assert f"Absender: {ev.SENDER}" in html  # the evidenced sender line is the stated basis
+    assert "passt zu" in html and "Bearbeitet BAföG-Anträge" in html  # responsibility is shown
+    assert 'name="application_choice"' in html and 'value="new"' in html
+    assert SEMESTER_NAME in html and f"„{SEMESTER}“" in html  # the name and the reason
+    assert " checked" not in html and "bestätigt" in html.lower()
+
+
+def test_unknown_sender_is_led_to_not_in_the_list(web):
+    letter = ev.LETTER.replace(ev.SENDER, "Finanzamt Mitte")
+    html = upload_fragment(web, letter=letter, proposal=_other_evidence("Finanzamt Mitte"))
+    assert re.search(r'<option value="nicht-in-der-liste"[^>]*selected', html)
+    assert "nicht in der Liste" in html and 'value="Finanzamt Mitte"' in html
+
+
+def latest_letter(web):
+    return web.lotse.conn.execute(
+        "SELECT id FROM letter ORDER BY created_at DESC, rowid DESC").fetchone()["id"]
+
+
+def test_tie_is_shown_without_preselection_and_is_refused_over_http(web):
+    lotse = web.lotse
+    ids = []
+    for index, name in enumerate((None, f"Zweitantrag {SEMESTER}")):
+        upload_fragment(web, letter=ev.LETTER + f"\nBrief {index}")
+        letter_id = latest_letter(web)
+        state = lotse.review_state(letter_id)
+        values = deepcopy(state["current"])
+        if name:
+            values["goal"] = {"mode": "new", "name": name}
+        ids.append(lotse.confirm_letter(letter_id, values, state["version"])["application"]["id"])
+    html = upload_fragment(web, letter=ev.LETTER + "\nBrief 3")
+    assert '<option value="" selected' in html
+    assert all(f'<option value="{app_id}"' in html for app_id in ids)
+    assert html.count("letzter Brief vom 2027-04-08") == 2
+    assert not re.search(r'<option value="[0-9a-f]{10}"[^>]*selected', html)
+    letter_id = latest_letter(web)
+    state = lotse.review_state(letter_id)
+    payload = {"draft_id": state["draft_id"], "version": state["version"],
+               "end_values": deepcopy(state["current"])}
+    status, _, body = post_json(web, f"/api/letters/{letter_id}/confirm", payload)
+    data = json.loads(body)
+    assert status == 400 and data["area"] == "goal" and "Antrag" in data["error"]
+    assert count(lotse.conn, "confirmed_card") == 2
+    payload["end_values"]["goal"] = {"mode": "existing", "application_id": ids[1]}
+    assert post_json(web, f"/api/letters/{letter_id}/confirm", payload)[0] == 200
+
+
+def test_application_name_clash_is_409_and_keeps_the_typed_values(web):
+    upload_fragment(web)
+    letter_id, payload = confirm_payload(web)
+    assert post_json(web, f"/api/letters/{letter_id}/confirm", payload)[0] == 200
+    upload_fragment(web, letter=ev.LETTER + "\nZweites Schreiben.")
+    second = latest_letter(web)
+    state = web.lotse.review_state(second)
+    values = deepcopy(state["current"])
+    values["goal"] = {"mode": "new", "name": "bafög · sommersemester 2027"}
+    values["summary"]["goal"] = "Behaltenes Ziel"
+    status, _, body = post_json(web, f"/api/letters/{second}/confirm",
+                                {"draft_id": state["draft_id"], "version": state["version"],
+                                 "end_values": values})
+    data = json.loads(body)
+    assert status == 409 and data["scope"] == "form" and data["area"] == "goal"
+    assert "Behaltenes Ziel" in data["html"] and "bafög · sommersemester 2027" in data["html"]
+    assert SEMESTER_NAME in data["error"]
+
+
+def test_app_js_sends_authority_id_and_the_application_choice(web):
+    js = web.request("GET", "/static/app.js")[2].decode("utf-8")
+    form_part = js.split("form.bestaetigung", 1)[1]
+    assert "authority_id" in js and "application_choice" in js
+    for forbidden in ("original", "event_type", "consent"):
+        assert forbidden not in form_part, forbidden

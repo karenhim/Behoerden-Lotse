@@ -29,21 +29,30 @@
   </fieldset>
   <fieldset data-area="authority">
     <legend>Behörde</legend>
+    <p class="hinweis">{{ review.authority_suggestion.reason }} <strong>{{ review.ki_label }}</strong></p>
+{% set authority = review.current.authority %}
+{% set entry_now = review.authorities | selectattr("id", "equalto", authority.id) | first %}
+    <label>Behörde aus der Liste
+      <select name="authority_id">
+{% for entry in review.authorities %}
+        <option value="{{ entry.id }}" data-fixed="{{ 1 if entry.fixed_name else 0 }}" data-name="{{ entry.name if entry.fixed_name else '' }}"{% if entry.id == authority.id %} selected{% endif %}>{{ entry.name }}</option>
+{% endfor %}
+      </select>
+    </label>
     <label>Name der Behörde
-      <input type="text" name="authority" value="{{ review.current.authority.name }}" maxlength="300" required>
+      <input type="text" name="authority" value="{{ authority.name }}" maxlength="300" required{% if entry_now.fixed_name %} readonly{% endif %}>
     </label>
+    <details>
+      <summary>Wofür ist welche Stelle zuständig?</summary>
+      <dl>
+{% for entry in review.authorities %}
+        <dt>{{ entry.name }}</dt>
+        <dd>{{ entry.responsibility }}</dd>
+{% endfor %}
+      </dl>
+    </details>
   </fieldset>
-  <fieldset data-area="goal">
-    <legend>Antrag</legend>
-{% if review.current.goal.mode == "existing" %}
-    <input type="hidden" name="application_id" value="{{ review.current.goal.application_id }}">
-    <p>Bestehender Antrag ausgewählt.</p>
-{% else %}
-    <label>Name des Antrags
-      <input type="text" name="application_name" value="{{ review.current.goal.name }}" maxlength="300" required>
-    </label>
-{% endif %}
-  </fieldset>
+{% include "_goal_area.html" %}
   <button type="submit" class="knopf">Zusammenfassung und Zuordnung bestätigen</button>
   <p class="bestaetigung-status" aria-live="polite"></p>
 </form>

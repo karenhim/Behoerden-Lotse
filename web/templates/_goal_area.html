@@ -1,0 +1,25 @@
+{% set goal = review.current.goal %}
+  <fieldset data-area="goal">
+    <legend>Antrag</legend>
+{% if review.goal_notice %}
+    <p class="fehler" role="status">{{ review.goal_notice }}</p>
+{% endif %}
+    <p class="hinweis">{{ review.goal_suggestion.reason }} <strong>{{ review.ki_label }}</strong></p>
+    <label>Antrag dieser Behörde
+      <select name="application_choice">
+{% if goal.mode == "choose" %}
+        <option value="" selected>Bitte einen Antrag wählen</option>
+{% endif %}
+{% for app in review.applications %}
+        <option value="{{ app.id }}"{% if goal.mode == "existing" and goal.application_id == app.id %} selected{% endif %}>{{ app.name }} · {% if app.last_letter_date %}letzter Brief vom {{ app.last_letter_date }}{% else %}Briefdatum unbekannt{% endif %}</option>
+{% endfor %}
+        <option value="new"{% if goal.mode == "new" %} selected{% endif %}>Neuen Antrag anlegen</option>
+      </select>
+    </label>
+    <label class="neuer-antrag"{% if goal.mode != "new" %} hidden{% endif %}>Name des neuen Antrags
+      <input type="text" name="application_name" value="{{ goal.name if goal.mode == 'new' else review.proposal.goal.name }}" maxlength="300">
+    </label>
+{% if review.name_clash %}
+    <p class="fehler" role="status">Diese Behörde hat schon den Antrag „{{ review.name_clash.name }}“ ({% if review.name_clash.last_letter_date %}letzter Brief vom {{ review.name_clash.last_letter_date }}{% else %}Briefdatum unbekannt{% endif %}). Wähle ihn aus oder vergib einen anderen Namen.</p>
+{% endif %}
+  </fieldset>

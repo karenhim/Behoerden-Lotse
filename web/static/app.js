@@ -100,15 +100,38 @@
                action: row.querySelector("[name=action]").value,
                deadline: row.querySelector("[name=deadline]").value || null };
     });
-    var existing = form.elements["application_id"];
+    var choice = form.elements["application_choice"].value;
     return {
       summary: { sender: form.elements["sender"].value,
                  goal: form.elements["goal_text"].value, tasks: tasks },
-      authority: { name: form.elements["authority"].value },
-      goal: existing ? { mode: "existing", application_id: existing.value }
-                     : { mode: "new", name: form.elements["application_name"].value }
+      authority: { id: form.elements["authority_id"].value,
+                   name: form.elements["authority"].value },
+      goal: choice === "new" ? { mode: "new", name: form.elements["application_name"].value }
+          : choice === "" ? { mode: "choose" }
+          : { mode: "existing", application_id: choice }
     };
   }
+
+  // Ein Eintrag der Liste mit festem Namen sperrt das Namensfeld; bei den übrigen bleibt es
+  // frei (Hochschule, Sonstige, Nicht in der Liste). Der Server prüft beides noch einmal.
+  result.addEventListener("change", function (event) {
+    var field = event.target;
+    var area = field.closest ? field.closest("form.bestaetigung") : null;
+    if (!area) { return; }
+    if (field.name === "authority_id") {
+      var option = field.options[field.selectedIndex];
+      var name = area.elements["authority"];
+      if (option.dataset.fixed === "1") {
+        name.value = option.dataset.name;
+        name.readOnly = true;
+      } else {
+        if (name.readOnly) { name.value = area.elements["sender"].value; }
+        name.readOnly = false;
+      }
+    } else if (field.name === "application_choice") {
+      area.querySelector(".neuer-antrag").hidden = field.value !== "new";
+    }
+  });
 
   function focusFirst(root, selector) {
     var target = root.querySelector(selector);

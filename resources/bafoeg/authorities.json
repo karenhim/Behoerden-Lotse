@@ -1,0 +1,61 @@
+{
+  "version": 1,
+  "note": "Feste Liste für Berlin (ZUORD-01). Die Zuständigkeiten sind kurze Orientierungstexte und noch nicht durch die zweite Fachprüfung gegangen, die für die Meilensteine M1 bis M8 gilt. Aliasse werden als ganze Wörter ohne Beachtung von Groß- und Kleinschreibung gegen den belegten Absender geprüft. Einträge ohne Aliasse werden nie vorgeschlagen, nur gewählt.",
+  "authorities": [
+    {
+      "id": "stw-berlin-bafoeg",
+      "name": "BAföG-Amt des studierendenWERKs BERLIN",
+      "kind": "bafoeg_amt",
+      "fixed_name": true,
+      "aliases": [
+        "studierendenwerk berlin",
+        "amt für ausbildungsförderung",
+        "bafög-amt",
+        "bafög amt"
+      ],
+      "responsibility": "Bearbeitet BAföG-Anträge von Studierenden der Berliner Hochschulen, die das Amt betreut."
+    },
+    {
+      "id": "bva-koeln",
+      "name": "Bundesverwaltungsamt (BVA) Köln",
+      "kind": "bva",
+      "fixed_name": true,
+      "aliases": [
+        "bundesverwaltungsamt",
+        "bva"
+      ],
+      "responsibility": "Bundesbehörde in Köln, unter anderem für Bildungskredit und die Rückzahlung von BAföG-Darlehen."
+    },
+    {
+      "id": "hochschule",
+      "name": "Hochschule",
+      "kind": "hochschule",
+      "fixed_name": false,
+      "aliases": [
+        "hochschule",
+        "universität",
+        "fachhochschule",
+        "studierendensekretariat",
+        "immatrikulationsbüro",
+        "prüfungsamt"
+      ],
+      "responsibility": "Stellt Immatrikulationsbescheinigungen und Leistungsnachweise aus. Der Name der Hochschule bleibt frei eintragbar."
+    },
+    {
+      "id": "sonstige",
+      "name": "Sonstige",
+      "kind": "sonstige",
+      "fixed_name": false,
+      "aliases": [],
+      "responsibility": "Eine andere Stelle, die zu einem Antrag gehört, zum Beispiel eine Krankenkasse. Der Name bleibt frei eintragbar."
+    },
+    {
+      "id": "nicht-in-der-liste",
+      "name": "Nicht in der Liste",
+      "kind": "none",
+      "fixed_name": false,
+      "aliases": [],
+      "responsibility": "Der Absender passt zu keinem Eintrag der Liste. Der Name bleibt frei eintragbar."
+    }
+  ]
+}

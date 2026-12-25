@@ -209,7 +209,7 @@ class Handler(BaseHTTPRequestHandler):
         except core.ConflictError as exc:
             self._conflict(exc)
         except core.CoreError as exc:
-            self._json({"error": exc.message or str(exc)}, 400)
+            self._json({"error": exc.message or str(exc), "area": exc.area}, 400)
         except Exception as exc:  # show the real error instead of a hung spinner
             self._json({"error": f"{type(exc).__name__}: {exc}"}, 500)
 
@@ -264,7 +264,7 @@ class Handler(BaseHTTPRequestHandler):
                                          message=exc.message)
         else:
             scope, html = None, None
-        self._json({"error": exc.message, "scope": scope, "html": html}, 409)
+        self._json({"error": exc.message, "scope": scope, "html": html, "area": exc.area}, 409)
 
     def _review(self, letter_id, confirm):
         """Take over an edited draft (/review) or confirm all end values together (/confirm).

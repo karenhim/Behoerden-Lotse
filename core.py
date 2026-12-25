@@ -10,6 +10,7 @@ import time
 import unicodedata
 import uuid
 from datetime import date
+from functools import lru_cache
 from pathlib import Path
 
 import db
@@ -27,6 +28,9 @@ LEARN_REQUIRED_MESSAGE = ("Für diesen Brief liegt keine Einwilligung zum Lernen
 NOT_STORED_MESSAGE = ("Dieser Brief wurde nicht gespeichert. Ohne Speichern gibt es nichts zu "
                       "bestätigen.")
 KI_LABEL = "KI-generiert – bitte Original prüfen"
+NOT_LISTED_ID = "nicht-in-der-liste"
+DEFAULT_APPLICATION = "BAföG-Antrag"
+AUTHORITIES_PATH = Path(__file__).parent / "resources" / "bafoeg" / "authorities.json"
 
 AREAS = ("summary", "authority", "goal")  # the three review areas of the final view (D-11)
 MAX_TEXT, MAX_ACTION, MAX_TASKS = 300, 500, 20
@@ -35,11 +39,16 @@ _ISO_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 
 class CoreError(Exception):
-    """Base class for errors the web layer may show to the user."""
+    """Base class for errors the web layer may show to the user.
 
-    def __init__(self, message=""):
+    `area` names the review area (summary, authority, goal) the message is about, so the
+    form can put the focus there and keep the neighbouring values.
+    """
+
+    def __init__(self, message="", area=None):
         super().__init__(message)
         self.message = message
+        self.area = area
 
 
 class ConsentError(CoreError):
@@ -55,8 +64,8 @@ class NotFound(CoreError):
 class ConflictError(CoreError):
     """A concurrent or different confirmation; `state` is the current review state."""
 
-    def __init__(self, message, state=None):
-        super().__init__(message)
+    def __init__(self, message, state=None, area=None):
+        super().__init__(message, area)
         self.state = state
 
 
@@ -96,13 +105,79 @@ def _masked(text):
     return privacy.mask(str(text).strip()) if text is not None else None
 
 
-def _proposal_from_prediction(pred):
+@lru_cache(maxsize=1)
+def authority_catalog():
+    """The fixed authority list (ZUORD-01): stable IDs, canonical names, aliases, responsibility."""
+    data = json.loads(AUTHORITIES_PATH.read_text(encoding="utf-8"))
+    return tuple(data["authorities"])
+
+
+def _catalog_entry(authority_id):
+    return next((e for e in authority_catalog() if e["id"] == authority_id), None)
+
+
+def _fixed_name_keys():
+    return {_norm_key(e["name"]) for e in authority_catalog() if e["fixed_name"]}
+
+
+def _tokens(text):
+    """Words only: punctuation and case do not matter for alias matching."""
+    return " ".join(re.sub(r"[^\w]+", " ", _norm_key(text or "")).split())
+
+
+def _suggest_authority(sender):
+    """(catalog entry, matched alias): the first entry with an alias that is a whole word
+    sequence of the sender, else the explicit 'Nicht in der Liste' entry."""
+    haystack = f" {_tokens(sender)} "
+    for entry in authority_catalog():
+        for alias in entry["aliases"]:
+            if f" {_tokens(alias)} " in haystack:
+                return entry, alias
+    return _catalog_entry(NOT_LISTED_ID), None
+
+
+def _authority_value(sender):
+    """The authority value for a sender: canonical name for fixed entries, else the sender."""
+    entry, _ = _suggest_authority(sender)
+    return {"id": entry["id"], "name": entry["name"] if entry["fixed_name"] else sender}
+
+
+_SEMESTER = re.compile(r"\b(Sommer|Winter)semester\s+(\d{4})(?:\s*/\s*(\d{4}|\d{2}))?(?!\d)", re.I)
+
+
+def _semesters(text):
+    """Semesters the text states unambiguously: [{'label', 'quote'}], first mention each.
+
+    A winter semester spans two years; a stated end year that does not follow the start
+    year is not a semester and is skipped rather than guessed.
+    """
+    found = {}
+    for match in _SEMESTER.finditer(text or ""):
+        year, tail = int(match.group(2)), match.group(3)
+        if match.group(1).casefold() == "sommer":
+            if tail:
+                continue
+            label = f"Sommersemester {year}"
+        else:
+            end = f"{(year + 1) % 100:02d}"
+            if tail and (tail[-2:] != end or (len(tail) == 4 and int(tail) != year + 1)):
+                continue
+            label = f"Wintersemester {year}/{end}"
+        found.setdefault(label, match.group(0))
+    return [{"label": label, "quote": quote} for label, quote in found.items()]
+
+
+def _application_name_for(semesters):
+    return f"BAföG · {semesters[0]['label']}" if len(semesters) == 1 else DEFAULT_APPLICATION
+
+
+def _proposal_from_prediction(pred, masked_text=None):
     """The AI proposal for the three review areas, from the stored (masked) prediction.
 
     Without evidence (old rows, models that returned no card) the single sender/action/deadline
-    triple becomes the only task and the goal stays empty for the student to fill in.
-    The authority and the application name are plain defaults here; plan 02-05 adds the
-    authority list and the semester-based suggestion.
+    triple becomes the only task and the goal stays empty for the student to fill in. The
+    authority comes from the fixed list (never a silent assignment: the student confirms it);
+    the application name carries the semester only when the letter states exactly one (D-07).
     """
     card = pred.get("evidence")
     if card:
@@ -118,9 +193,24 @@ def _proposal_from_prediction(pred):
                  if pred.get("action") else [])
     sender = _masked(sender) or ""
     return {"summary": {"sender": sender, "goal": _masked(goal) or "", "tasks": tasks},
-            "authority": {"name": sender},
-            "goal": {"mode": "new", "name": "BAföG-Antrag"},
+            "authority": _authority_value(sender),
+            "goal": {"mode": "new", "name": _application_name_for(_semesters(masked_text))},
             "letter_date": letter_date}
+
+
+def _upgrade_proposal(proposal):
+    """Drafts of plan 02-04 stored the authority as a bare name: give it a list entry."""
+    if "id" in proposal["authority"]:
+        return proposal
+    return {**proposal, "authority": _authority_value(proposal["authority"]["name"])}
+
+
+def _upgrade_edits(edits):
+    edits = dict(edits)
+    if "authority" in edits and "id" not in edits["authority"]["value"]:
+        edits["authority"] = {**edits["authority"],
+                              "value": _authority_value(edits["authority"]["value"]["name"])}
+    return edits
 
 
 def _object(value, keys, what):
@@ -148,6 +238,15 @@ def _text(value, what, limit):
 
 def _clean_area(area, value, proposal):
     """Validate one area of end values and return it in canonical, masked form."""
+    try:
+        return _clean_area_value(area, value, proposal)
+    except CoreError as exc:
+        if exc.area is None:
+            exc.area = area
+        raise
+
+
+def _clean_area_value(area, value, proposal):
     if area == "summary":
         _object(value, ("sender", "goal", "tasks"), "Zusammenfassung")
         tasks = value["tasks"]
@@ -177,8 +276,18 @@ def _clean_area(area, value, proposal):
                 "goal": _text(value["goal"], "Ziel", MAX_TEXT),
                 "tasks": sorted(cleaned, key=lambda task: task["ref"])}
     if area == "authority":
-        _object(value, ("name",), "Behörde")
-        return {"name": _text(value["name"], "Behörde", MAX_TEXT)}
+        _object(value, ("id", "name"), "Behörde")
+        entry = _catalog_entry(value["id"]) if isinstance(value["id"], str) else None
+        if entry is None:
+            raise CoreError("Behörde: unbekannter Eintrag der Liste.")
+        name = _text(value["name"], "Behörde", MAX_TEXT)
+        if entry["fixed_name"]:
+            if name != entry["name"]:
+                raise CoreError(f"Behörde: der Name dieses Eintrags ist „{entry['name']}“.")
+        elif _norm_key(name) in _fixed_name_keys():
+            raise CoreError("Behörde: dieser Name gehört zu einem Eintrag der Liste. "
+                            "Bitte wähle ihn dort aus.")
+        return {"id": entry["id"], "name": name}
     if area == "goal":
         if not isinstance(value, dict) or value.get("mode") not in ("new", "existing"):
             raise CoreError("Antrag: bitte einen Antrag wählen oder neu anlegen.")
@@ -254,7 +363,8 @@ class Lotse:
                  int(bool(result["over_token_cap"])), result["tokens"], result["cost_eur"],
                  result["seconds"]))
             if keep:  # an open review draft, never a card: confirming is a separate, deliberate step
-                self._insert_draft(result["id"], result["prediction"], "upload")
+                self._insert_draft(result["id"], result["prediction"], "upload",
+                                   result["masked_text"])
         result["consent"] = consent
         result["saved"] = consent["store"]
         result["memory_size"] = self.memory.count()
@@ -410,10 +520,10 @@ class Lotse:
 
     # --- Review and confirmation (plan 02-04) --------------------------------------------------
 
-    def _insert_draft(self, letter_id, pred, origin):
+    def _insert_draft(self, letter_id, pred, origin, masked_text):
         """The open draft with the immutable original analysis; call inside a transaction."""
         now = time.strftime("%Y-%m-%dT%H:%M:%S")
-        original = {"prediction": pred, "proposal": _proposal_from_prediction(pred)}
+        original = {"prediction": pred, "proposal": _proposal_from_prediction(pred, masked_text)}
         draft_id = uuid.uuid4().hex[:10]
         self.conn.execute(
             "INSERT INTO review_draft (id, letter_id, origin, original_json, created_at,"
@@ -433,7 +543,8 @@ class Lotse:
         draft = self.conn.execute("SELECT * FROM review_draft WHERE letter_id = ?",
                                   (letter_id,)).fetchone()
         if draft is None:  # an old stored letter: the review starts from its masked content
-            self._insert_draft(letter_id, json.loads(letter["pred_json"]), "legacy")
+            self._insert_draft(letter_id, json.loads(letter["pred_json"]), "legacy",
+                               letter["masked_text"])
             draft = self.conn.execute("SELECT * FROM review_draft WHERE letter_id = ?",
                                       (letter_id,)).fetchone()
         if draft_id is not None and draft_id != draft["id"]:
@@ -444,30 +555,44 @@ class Lotse:
         return self.conn.execute("SELECT 1 FROM review_draft WHERE letter_id = ?",
                                  (letter_id,)).fetchone() is not None
 
-    def review_state(self, letter_id):
+    def review_state(self, letter_id, override=None):
         """Current review state of a stored letter; None for a letter that was not stored.
 
         `proposal` is the unchanged AI proposal, `current` what the form shows (acknowledged edits
-        over the proposal) and is directly usable as end values. A stored letter without draft is
-        old stock: status `legacy_unreviewed`, nothing confirmed.
+        over the proposal) and is directly usable as end values, except a goal of mode `choose`:
+        a tie between equally good applications must be decided by the student. A stored letter
+        without draft is old stock: status `legacy_unreviewed`, nothing confirmed. `override`
+        (cleaned end values) replaces the stored edits for display, so a refused confirmation
+        can show what was typed.
         """
         letter = self.conn.execute(
-            "SELECT id, consent_store, consent_learn, pred_json FROM letter WHERE id = ?",
-            (letter_id,)).fetchone()
+            "SELECT id, consent_store, consent_learn, masked_text, pred_json FROM letter"
+            " WHERE id = ?", (letter_id,)).fetchone()
         if letter is None:
             raise NotFound("Unbekannter Brief.")
         if letter["consent_store"] != 1:
             return None
         draft = self.conn.execute("SELECT * FROM review_draft WHERE letter_id = ?",
                                   (letter_id,)).fetchone()
+        pred = json.loads(letter["pred_json"])
         if draft is None:
-            proposal, edits = _proposal_from_prediction(json.loads(letter["pred_json"])), {}
+            proposal, edits = _proposal_from_prediction(pred, letter["masked_text"]), {}
         else:
             proposal, edits = json.loads(draft["original_json"])["proposal"], \
                 json.loads(draft["edits_json"])
+        proposal, edits = _upgrade_proposal(proposal), _upgrade_edits(edits)
+        if override:
+            edits = {**edits, **{area: {"value": value,
+                                        "touched": bool(edits.get(area, {}).get("touched"))}
+                                 for area, value in override.items()}}
+        authority = edits["authority"]["value"] if "authority" in edits else proposal["authority"]
+        goal = self._goal_view(letter["masked_text"], proposal,
+                               edits.get("goal", {}).get("value"), authority)
         card = None
         if draft is not None and draft["status"] == "confirmed":
             card = self._card_for_letter(letter_id)
+        summary = edits["summary"]["value"] if "summary" in edits else proposal["summary"]
+        evidence = pred.get("evidence")
         return {
             "letter_id": letter_id,
             "draft_id": draft["id"] if draft else None,
@@ -476,13 +601,105 @@ class Lotse:
                                      draft["origin"] if draft else None),
             "proposal": {area: proposal[area] for area in AREAS},
             "letter_date": proposal["letter_date"],
-            "current": {area: edits[area]["value"] if area in edits else proposal[area]
-                        for area in AREAS},
+            "current": {"summary": summary, "authority": authority, "goal": goal["current"]},
             "touched": {area: bool(edits.get(area, {}).get("touched")) for area in AREAS},
+            "authorities": [{k: e[k] for k in ("id", "name", "kind", "fixed_name",
+                                               "responsibility")}
+                            for e in authority_catalog()],
+            "authority_suggestion": _authority_suggestion(pred, proposal),
+            "applications": goal["applications"],
+            "goal_suggestion": goal["suggestion"],
+            "goal_notice": goal["notice"],
+            "name_clash": goal["name_clash"],
+            "semesters": [s["label"] for s in _semesters(letter["masked_text"])],
             "card": card,
             "learn": letter["consent_learn"] == 1,
             "ki_label": KI_LABEL,
         }
+
+    def _applications_for(self, authority_name):
+        """Applications of one authority (same normalised name), newest letter first, each with
+        the latest evidenced letter date (None when no confirmed letter has one) and the
+        semesters its name or its confirmed letters state."""
+        if not authority_name:
+            return []
+        rows = self.conn.execute(
+            "SELECT a.id, a.name, a.name_key, (SELECT MAX(c.letter_date) FROM confirmed_card c"
+            " WHERE c.application_id = a.id) AS last_letter_date FROM application a"
+            " WHERE a.authority_key = ? ORDER BY last_letter_date IS NULL,"
+            " last_letter_date DESC, a.created_at, a.rowid", (_norm_key(authority_name),))
+        found = []
+        for row in rows:
+            texts = [row["name"]] + [r[0] for r in self.conn.execute(
+                "SELECT l.masked_text FROM confirmed_card c JOIN letter l ON l.id = c.letter_id"
+                " WHERE c.application_id = ?", (row["id"],))]
+            found.append({"id": row["id"], "name": row["name"], "name_key": row["name_key"],
+                          "last_letter_date": row["last_letter_date"],
+                          "semesters": {s["label"] for t in texts for s in _semesters(t)}})
+        return found
+
+    def _goal_view(self, masked_text, proposal, stored_goal, authority):
+        """The application choice for the authority currently chosen (D-05 to D-08).
+
+        A semester stated once in the letter explains the suggestion: one application with that
+        semester is suggested, several make a tie without any preselection, none leads to a new
+        application named after the semester. The student's own earlier choice wins; a choice
+        that does not belong to the chosen authority is dropped and has to be made again (D-12).
+        """
+        semesters = _semesters(masked_text)
+        unique = semesters[0] if len(semesters) == 1 else None
+        apps = self._applications_for(authority.get("name"))
+        matches = [a for a in apps if unique and unique["label"] in a["semesters"]]
+        suggestion = {"semester": unique["label"] if unique else None,
+                      "quote": unique["quote"] if unique else None, "tie": False,
+                      "application_id": None, "goal": proposal["goal"]}
+        if len(matches) == 1:
+            suggestion.update(
+                application_id=matches[0]["id"],
+                goal={"mode": "existing", "application_id": matches[0]["id"]},
+                reason=(f"Der Brief nennt das {unique['label']} („{unique['quote']}“). Der Antrag "
+                        f"„{matches[0]['name']}“ gehört zu diesem Semester."))
+        elif len(matches) > 1:
+            names = ", ".join(f"„{a['name']}“" for a in matches)
+            suggestion.update(
+                tie=True, goal={"mode": "choose"},
+                reason=(f"Der Brief nennt das {unique['label']} („{unique['quote']}“). Mehrere "
+                        f"Anträge passen gleich gut dazu: {names}. Bitte entscheide selbst."))
+        elif unique:
+            suggestion["reason"] = (
+                f"Der Brief nennt das {unique['label']} („{unique['quote']}“). Dafür gibt es noch "
+                f"keinen Antrag dieser Behörde, deshalb wird „{proposal['goal']['name']}“ neu "
+                "vorgeschlagen.")
+        elif semesters:
+            listed = ", ".join(s["label"] for s in semesters)
+            suggestion["reason"] = (f"Im Brief stehen mehrere Semester ({listed}), also kein "
+                                    "eindeutiges Semester. Vorschlag bleibt "
+                                    f"„{proposal['goal']['name']}“.")
+        else:
+            suggestion["reason"] = ("Im Brief steht kein eindeutiges Semester. Vorschlag bleibt "
+                                    f"„{proposal['goal']['name']}“.")
+
+        notice, current = None, suggestion["goal"]
+        if stored_goal is not None:
+            current = stored_goal
+            if stored_goal["mode"] == "existing" and \
+                    stored_goal["application_id"] not in {a["id"] for a in apps}:
+                current = {"mode": "choose"}
+                notice = ("Der bisher gewählte Antrag gehört nicht zu dieser Behörde. Wähle einen "
+                          "Antrag dieser Behörde oder lege einen neuen an. Alle anderen Angaben "
+                          "bleiben erhalten.")
+        clash = None
+        if current["mode"] == "new":
+            wanted = _norm_key(current["name"])
+            clash = next(({"id": a["id"], "name": a["name"],
+                           "last_letter_date": a["last_letter_date"]}
+                          for a in apps if a["name_key"] == wanted), None)
+        ordered = sorted(apps, key=lambda a: a not in matches)  # stable: matches first
+        return {"current": current, "suggestion": suggestion, "notice": notice,
+                "name_clash": clash,
+                "applications": [{"id": a["id"], "name": a["name"],
+                                  "last_letter_date": a["last_letter_date"],
+                                  "matches_semester": a in matches} for a in ordered]}
 
     def open_review(self, letter_id, draft_id=None):
         """Offer the review for an old stored letter: creates its open draft (idempotent)."""
@@ -504,12 +721,20 @@ class Lotse:
             if draft["version"] != expected_version:
                 raise ConflictError("Die Prüfung wurde inzwischen geändert.",
                                     self.review_state(letter_id))
-            proposal = json.loads(draft["original_json"])["proposal"]
+            proposal = _upgrade_proposal(json.loads(draft["original_json"])["proposal"])
             cleaned = _clean_values(end_values, proposal, partial=True)
-            old = json.loads(draft["edits_json"])
+            old = _upgrade_edits(json.loads(draft["edits_json"]))
             edits = dict(old)
-            for area, value in cleaned.items():
-                touched = bool(old.get(area, {}).get("touched")) or value != proposal[area]
+            for area in AREAS:  # authority before goal: the goal baseline depends on it
+                if area not in cleaned:
+                    continue
+                value = cleaned[area]
+                baseline = [proposal[area]]
+                if area == "goal":  # the suggestion the student saw is no deviation either
+                    authority = (edits.get("authority") or {"value": proposal["authority"]})["value"]
+                    shown = self._goal_view(letter["masked_text"], proposal, None, authority)
+                    baseline.append(shown["suggestion"]["goal"])
+                touched = bool(old.get(area, {}).get("touched")) or value not in baseline
                 edits[area] = {"value": value, "touched": touched}
             if edits != old:
                 self.conn.execute(
@@ -530,7 +755,7 @@ class Lotse:
         with db.tx(self.conn):
             letter, draft = self._locked_draft(letter_id, draft_id)
             original = json.loads(draft["original_json"])
-            proposal = original["proposal"]
+            original["proposal"] = proposal = _upgrade_proposal(original["proposal"])
             cleaned = _clean_values(end_values, proposal)
             canonical = _dumps(cleaned)
             if draft["status"] == "confirmed":
@@ -558,9 +783,9 @@ class Lotse:
             row = self.conn.execute("SELECT id, authority_key FROM application WHERE id = ?",
                                     (choice["application_id"],)).fetchone()
             if row is None:
-                raise CoreError("Antrag: unbekannter Antrag.")
+                raise CoreError("Antrag: unbekannter Antrag.", "goal")
             if row["authority_key"] != key:
-                raise CoreError("Dieser Antrag gehört zu einer anderen Behörde.")
+                raise CoreError("Dieser Antrag gehört zu einer anderen Behörde.", "goal")
             return row["id"]
         name_key = _norm_key(choice["name"])
         clash = self.conn.execute(
@@ -569,7 +794,7 @@ class Lotse:
         if clash is not None:
             raise ConflictError(
                 f"Diese Behörde hat schon einen Antrag „{clash['name']}“. Wähle ihn aus oder "
-                "vergib einen anderen Namen.", self.review_state(letter_id))
+                "vergib einen anderen Namen.", self.review_state(letter_id, cleaned), "goal")
         application_id = uuid.uuid4().hex[:10]
         try:
             self.conn.execute(
@@ -579,7 +804,7 @@ class Lotse:
                  cleaned["summary"]["goal"], time.strftime("%Y-%m-%dT%H:%M:%S")))
         except sqlite3.IntegrityError:  # the unique index is the final word on duplicates
             raise ConflictError("Diese Behörde hat schon einen Antrag mit diesem Namen.",
-                                self.review_state(letter_id)) from None
+                                self.review_state(letter_id, cleaned), "goal") from None
         return application_id
 
     def _write_card(self, letter, draft, original, cleaned, application_id, canonical):
@@ -663,6 +888,22 @@ class Lotse:
 
     def close(self):
         self.conn.close()
+
+
+def _authority_suggestion(pred, proposal):
+    """Why the list entry was suggested: the evidenced sender line and the matched alias."""
+    entry = _catalog_entry(proposal["authority"]["id"])
+    sender = proposal["summary"]["sender"]
+    quote = (((pred.get("evidence") or {}).get("sender")) or {}).get("quote") or sender
+    if entry["id"] == NOT_LISTED_ID:
+        reason = (f"Der Absender „{quote}“ passt zu keinem Eintrag und steht deshalb nicht in der "
+                  "Liste. „Nicht in der Liste“ ist vorgewählt; du kannst einen anderen Eintrag "
+                  "wählen.")
+    else:
+        alias = _suggest_authority(sender)[1] or entry["name"]
+        reason = f"Der belegte Absender „{quote}“ passt zu „{alias}“ in der Liste."
+    return {"id": entry["id"], "name": proposal["authority"]["name"], "reason": reason,
+            "quote": quote, "responsibility": entry["responsibility"]}
 
 
 def _review_status(draft_status, origin):
