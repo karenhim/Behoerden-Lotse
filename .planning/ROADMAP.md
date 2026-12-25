@@ -82,7 +82,7 @@ Plans:
 - [x] 02-03-PLAN.md — Quellenvorlage und fachliche Zweitprüfung
 
 **Wave 2** *(blocked on Wave 1 completion)*
-- [ ] 02-04-PLAN.md — Datenmigration und gemeinsame Bestätigung
+- [x] 02-04-PLAN.md — Datenmigration und gemeinsame Bestätigung
 
 **Wave 3** *(blocked on Wave 2 completion)*
 - [ ] 02-05-PLAN.md — Behördenwahl, Antragswahl und Korrektur
@@ -158,6 +158,6 @@ Statuswörter bleiben englisch, damit die GSD-Werkzeuge die Tabelle fortschreibe
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Fundament | 11/11 | Complete    | 2026-12-20 |
-| 2. Brief, Behörde, Ziel und Karte | 3/8 | In Progress | - |
+| 2. Brief, Behörde, Ziel und Karte | 4/8 | In Progress | - |
 | 3. Quellenabruf, Freigabe und Meilenstein-Vorschlag | 0/0 | Not started | - |
 | 4. Lern-Dashboard und Belege | 0/0 | Not started | - |

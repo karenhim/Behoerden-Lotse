@@ -2,18 +2,18 @@
 gsd_state_version: "1.0"
 current_phase: 02
 current_phase_name: Brief, Behörde, Ziel und Karte
-current_plan: 4
+current_plan: 5
 status: executing
-stopped_at: Completed 02-03-PLAN.md
-last_updated: "2026-12-25T15:57:33.728Z"
+stopped_at: Completed 02-04-PLAN.md
+last_updated: "2026-12-25T18:09:28.482Z"
 last_activity: 2026-12-25
 last_activity_desc: Phase 01 complete, transitioned to Phase 2
-state_head: 55d0ec937dc93290b7266e22b3d3eaa3acef9367
+state_head: 3dca4120a168c0ff7ba32bc995478023f703f936
 progress:
   total_phases: 4
   completed_phases: 1
   total_plans: 19
-  completed_plans: 14
+  completed_plans: 15
   percent: 25
 ---
 
@@ -29,7 +29,7 @@ See: .planning/PROJECT.md (updated 2026-12-18)
 ## Current Position
 
 Phase: 02 (Brief, Behörde, Ziel und Karte) — EXECUTING
-Current Plan: 4
+Current Plan: 5
 Total Plans in Phase: 8
 Status: Ready to execute
 Last activity: 2026-12-25 — 02-03 abgeschlossen (Fachfreigabe M1–M8 durch Karen)
@@ -70,6 +70,7 @@ Progress: [███░░░░░░░] 25%
 | Phase 01 P10 | 4min | 2 tasks | 2 files |
 | Phase 01 P11 | 9h32m (Checkpoint-Wartezeit) | 3 tasks | 1 files |
 | Phase 02 P03 | mehrere Sitzungen (Checkpoint 22.–25.12.) | 3 tasks | 6 files |
+| Phase 02 P04 | 18min | 3 tasks | 13 files |
 
 ## Accumulated Context
 
@@ -101,6 +102,7 @@ Aktuelle Entscheidungen für die Arbeit:
 - [Phase 01]: 01-11: Den schreibenden Altbestand-Import führt die Nutzerin selbst aus; der Executor ruft import_memory.py nur mit --dry-run auf (D-10)
 - [Phase 01]: 01-11: Sicherung von data/lotse.db über sqlite3-Sicherungs-API mit Original per URI mode=ro, danach journal_mode=DELETE
 - [Phase 02]: 02-03: Karen hat M1–M8 am 2026-12-25 fachlich freigegeben; M2 an direkten BAföG-Digital-Link angepasst, M7 mit Empfehlung zwei Monate vor Ablauf — Fachliche Zweitprüfung laut Plan 02-03
+- [Phase 02]: 02-04: Speicher additiv (Migration 002, Altbestand als legacy_unreviewed abgeleitet, Bestätigung atomar in einer Transaktion) — Entscheidung Karen 2026-12-25
 
 ### Pending Todos
 
@@ -131,6 +133,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-25T15:57:15.704Z
-Stopped at: Completed 02-03-PLAN.md
+Last session: 2026-12-25T18:09:27.925Z
+Stopped at: Completed 02-04-PLAN.md
 Resume file: None
