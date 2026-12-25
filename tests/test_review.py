@@ -1196,3 +1196,27 @@ def test_app_js_applies_edits_per_area_and_focuses_the_affected_area(web):
     assert "deadline_quote" in js and "button.disabled = true" in js
     for forbidden in ("original", "event_type", "consent"):
         assert forbidden not in form_part, forbidden
+
+
+# --- Plan 02-06: Relevanz des Folgeschreibens vor dem Bestätigen sichtbar ----------------------
+
+def test_review_shows_receipt_and_reference_statements_before_confirming(lotse, tmp_path):
+    text, proposal = ev.april_second()
+    lotse.llm = ev.Model(proposal, text)
+    path = tmp_path / "zweiter.txt"
+    path.write_text(text, encoding="utf-8")
+    letter_id = lotse.start_letter(path, send=True, store=True)["id"]
+    relations = lotse.review_state(letter_id)["relations"]
+    assert [r["quote"] for r in relations["references"]] == [
+        "Bitte beachten Sie dafür die Frist aus unserem Schreiben vom 8. April."]
+    assert relations["references"][0]["label"] == "8. April"
+    assert [r["quote"] for r in relations["receipts"]] == [
+        "die Immatrikulationsbescheinigung für das Sommersemester 2027 ist bei uns eingegangen."]
+    assert count(lotse.conn, "card_task") == 0  # Anzeigen allein ändert nichts
+
+    plain = ev.LETTER  # ein Erstbrief ohne beides
+    first = tmp_path / "erster.txt"
+    first.write_text(plain, encoding="utf-8")
+    lotse.llm = ev.Model(ev.evidence(), plain)
+    other = lotse.start_letter(first, send=True, store=True)["id"]
+    assert lotse.review_state(other)["relations"] == {"receipts": [], "references": []}

@@ -7,6 +7,12 @@
 {% if review.context %}
   <p class="hinweis" role="status">Du hast diesen Brief zum Antrag „{{ review.context.application.name }}“ hinzugefügt{% if review.context.expected_date %}, gesucht war das Schreiben vom {{ review.context.expected_date|de_date }}{% endif %}.{% if review.context.date_mismatch %} <strong>Das Briefdatum{% if review.letter_date %} ({{ review.letter_date|de_date }}){% endif %} passt nicht dazu.</strong> Prüfe, ob es der richtige Brief ist.{% endif %}</p>
 {% endif %}
+{% for r in review.relations.receipts %}
+  <p class="beleg">Dieses Schreiben meldet einen Eingang: <q>{{ r.quote }}</q> Nur der dazu passende, offene Nachweis wird in der Übersicht als erledigt gezeigt.</p>
+{% endfor %}
+{% for r in review.relations.references %}
+  <p class="beleg">Dieses Schreiben verweist auf die Frist im Schreiben vom {{ r.label }}: <q>{{ r.quote }}</q> Das Datum des Verweises ist keine Frist.</p>
+{% endfor %}
   <p class="hinweis">Nichts davon gilt, bis du unten ausdrücklich bestätigst. Mit „Ändern“ bearbeitest du einen Bereich, die anderen bleiben unberührt.</p>
 {% set summary = review.current.summary %}
 {% set proof = review.evidence %}

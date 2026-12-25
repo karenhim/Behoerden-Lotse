@@ -476,20 +476,35 @@ class Lotse:
         return {"letter_id": letter_id, "field": field, "wrong": wrong, "right": right,
                 "saved": True, "memory_size": self.memory.count()}
 
-    def ics_for(self, letter_id):
-        """Calendar file from the stored values; None without stored deadline (A11)."""
-        row = self.conn.execute(
-            "SELECT consent_store, pred_json, explanation_text FROM letter WHERE id = ?",
-            (letter_id,)).fetchone()
+    def ics_for(self, letter_id, deadline_id=None):
+        """Calendar file of one confirmed, evidenced deadline of a letter's card (D-18, T-02-12).
+
+        Date and summary come from the confirmed end values, never from the AI proposal. A draft,
+        old stock, an unstored letter, a deadline without evidence or an ID of another letter
+        gives None. Without `deadline_id` (the old link) the file exists only when the card has
+        exactly one such deadline. An unknown letter is NotFound.
+        """
+        row = self.conn.execute("SELECT consent_store FROM letter WHERE id = ?",
+                                (letter_id,)).fetchone()
         if row is None:
             raise NotFound("Unbekannter Brief.")
-        if not row["consent_store"] or not row["pred_json"]:
+        if not row["consent_store"]:
             return None
-        pred = json.loads(row["pred_json"])
-        if not pred.get("deadline"):
+        card = self._card_for_letter(letter_id)
+        if card is None:
             return None
-        return make_ics(pred["deadline"], f"Frist: {pred['action']}",
-                        f"{pred['sender']}\n{row['explanation_text']}")
+        due = [t for t in card["tasks"] if t["deadline"] and t["deadline_basis"] == "evidence"]
+        if deadline_id is None:
+            task = due[0] if len(due) == 1 else None
+        else:
+            task = next((t for t in due if t["id"] == deadline_id), None)
+        if task is None:
+            return None
+        quote = next((e["quote"] for e in task["evidence"] if e["role"] == "deadline"), None)
+        lines = [f"{card['authority']} · {card['application']['name']}"]
+        if quote:
+            lines.append(f"Beleg im Brief vom {card['letter_date'] or 'unbekanntem Datum'}: {quote}")
+        return make_ics(task["deadline"], f"Frist: {task['action']}", "\n".join(lines))
 
     def overview(self):
         """Stored letters, newest first: what the authority overview shows (D-06, D-26).
@@ -681,7 +696,7 @@ class Lotse:
         if draft is not None and draft["status"] == "confirmed":
             card = self._card_for_letter(letter_id)
         summary = edits["summary"]["value"] if "summary" in edits else proposal["summary"]
-        evidence = pred.get("evidence")
+        stored_proof = pred.get("evidence")
         changed = {"summary": _summary_changed(summary, proposal["summary"]),
                    "authority": authority != proposal["authority"],
                    "goal": goal["current"] not in (proposal["goal"], goal["suggestion"]["goal"])}
@@ -696,7 +711,7 @@ class Lotse:
             "current": {"summary": summary, "authority": authority, "goal": goal["current"]},
             "touched": {area: bool(edits.get(area, {}).get("touched")) for area in AREAS},
             "changed": changed,
-            "evidence": _evidence_view(evidence),
+            "evidence": _evidence_view(stored_proof),
             "original_tasks": {t["ref"]: {"action": t["action"], "deadline": t["deadline"]}
                                for t in proposal["summary"]["tasks"]},
             "authorities": [{k: e[k] for k in ("id", "name", "kind", "fixed_name",
@@ -707,6 +722,10 @@ class Lotse:
             "goal_suggestion": goal["suggestion"],
             "goal_notice": goal["notice"],
             "context": self._context_view(context, proposal["letter_date"]),
+            "relations": {"receipts": [{"quote": r["quote"]} for r in
+                                       evidence.find_receipts(letter["masked_text"] or "")],
+                          "references": [{"quote": r["quote"], "label": r["label"]} for r in
+                                         evidence.find_references(letter["masked_text"] or "")]},
             "name_clash": goal["name_clash"],
             "semesters": [s["label"] for s in _semesters(letter["masked_text"])],
             "card": card,

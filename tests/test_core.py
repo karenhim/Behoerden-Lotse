@@ -79,11 +79,17 @@ def test_pilot_stats_from_db(lotse, letter_file):
     assert "FROM letter" not in source and "import sqlite3" not in source
 
 
-def test_ics_for_stored_letter(lotse, letter_file):
+def test_ics_for_needs_a_confirmed_evidenced_deadline(lotse, letter_file):
+    """Plan 02-06: der alte Vorschlagsexport ist weg. Entwurf, ungespeichert, ohne Frist und
+    unbelegtes Datum liefern keine Datei."""
     path = letter_file(FRIST, GOLD)
     stored = lotse.start_letter(path, send=True, store=True)["id"]
-    ics = lotse.ics_for(stored)
-    assert "DTSTART;VALUE=DATE:20270115" in ics and "SUMMARY:Frist" in ics
+    assert lotse.ics_for(stored) is None  # nur ein Entwurf mit KI-Datum
+    state = lotse.review_state(stored)
+    values = state["current"]
+    values["summary"]["goal"] = "Unterlagen einreichen"  # das Modell ohne Karte belegt kein Ziel
+    lotse.confirm_letter(stored, values, state["version"], draft_id=state["draft_id"])
+    assert lotse.ics_for(stored) is None  # Modell ohne Belegstelle: das Datum ist nicht belegt
 
     unstored = lotse.start_letter(path, send=True, store=False)["id"]
     assert lotse.ics_for(unstored) is None
@@ -93,3 +99,73 @@ def test_ics_for_stored_letter(lotse, letter_file):
     assert lotse.ics_for(lotse.start_letter(no_deadline, send=True, store=True)["id"]) is None
     with pytest.raises(core.NotFound):
         lotse.ics_for("gibtsnicht")
+
+
+def _confirmed_pair_of_deadlines(lotse, tmp_path, edit=None):
+    import test_evidence as ev
+    lotse.llm = ev.Model(ev.multiple(), ev.MULTIPLE)
+    path = tmp_path / "zwei.txt"
+    path.write_text(ev.MULTIPLE, encoding="utf-8")
+    letter_id = lotse.start_letter(path, send=True, store=True)["id"]
+    state = lotse.review_state(letter_id)
+    values = state["current"]
+    if edit:
+        edit(values)
+    card = lotse.confirm_letter(letter_id, values, state["version"], draft_id=state["draft_id"])
+    return letter_id, {t["action"]: t["id"] for t in card["tasks"]}
+
+
+def test_every_evidenced_confirmed_deadline_has_its_own_calendar_file(lotse, tmp_path):
+    letter_id, tasks = _confirmed_pair_of_deadlines(lotse, tmp_path)
+    first = lotse.ics_for(letter_id, tasks["Formblatt 3"])
+    second = lotse.ics_for(letter_id, tasks["Bescheinigung"])
+    assert "DTSTART;VALUE=DATE:20270429" in first and "SUMMARY:Frist: Formblatt 3" in first
+    assert "DTSTART;VALUE=DATE:20270502" in second and "SUMMARY:Frist: Bescheinigung" in second
+    assert "Bescheinigung" not in first.split("DESCRIPTION", 1)[0]
+    assert "Bitte prüfen Sie die Unterlagen." not in first  # keine KI-Erklärung in der Datei
+    assert lotse.ics_for(letter_id) is None  # zwei Fristen: der alte Link ist mehrdeutig
+    assert lotse.ics_for(letter_id, "0123456789") is None  # fremde Frist-ID
+
+
+def test_calendar_file_uses_the_corrected_final_values_and_the_evidence(lotse, tmp_path):
+    import test_evidence as ev
+
+    def edit(values):
+        task = values["summary"]["tasks"][0]
+        task["action"] = "Formblatt 3 nachreichen"
+        task["deadline"] = "2027-05-02"
+        task["deadline_quote"] = ev.MULTIPLE.splitlines()[4]
+
+    letter_id, tasks = _confirmed_pair_of_deadlines(lotse, tmp_path, edit)
+    ics = lotse.ics_for(letter_id, tasks["Formblatt 3 nachreichen"])
+    assert "DTSTART;VALUE=DATE:20270502" in ics and "20270429" not in ics  # nicht das KI-Datum
+    assert "SUMMARY:Frist: Formblatt 3 nachreichen" in ics
+    assert "Bitte Bescheinigung bis zum 2. Mai 2027 senden." in ics  # Belegstelle im Text
+
+
+def test_unevidenced_or_foreign_deadline_has_no_export_and_single_one_works_by_old_link(
+        lotse, tmp_path):
+    import test_evidence as ev
+
+    def untie(values):  # nur eine Frist bleibt belegt
+        values["summary"]["tasks"][1]["deadline"] = None
+
+    letter_id, tasks = _confirmed_pair_of_deadlines(lotse, tmp_path, untie)
+    assert "DTSTART;VALUE=DATE:20270429" in lotse.ics_for(letter_id)  # genau eine bestätigte Frist
+    other_id, other_tasks = ev_other(lotse, tmp_path)
+    assert lotse.ics_for(letter_id, other_tasks["Formblatt 3"]) is None  # Frist eines anderen Briefs
+    assert lotse.ics_for(other_id, tasks["Formblatt 3"]) is None
+
+
+def ev_other(lotse, tmp_path):
+    import test_evidence as ev
+    text, proposal = ev.april_first()
+    lotse.llm = ev.Model(proposal, text)
+    path = tmp_path / "anderer.txt"
+    path.write_text(text, encoding="utf-8")
+    letter_id = lotse.start_letter(path, send=True, store=True)["id"]
+    state = lotse.review_state(letter_id)
+    values = state["current"]
+    values["goal"] = {"mode": "new", "name": "Anderer Antrag"}
+    card = lotse.confirm_letter(letter_id, values, state["version"], draft_id=state["draft_id"])
+    return letter_id, {t["action"]: t["id"] for t in card["tasks"]} | {"Formblatt 3": card["tasks"][1]["id"]}

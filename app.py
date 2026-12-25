@@ -203,16 +203,22 @@ class Handler(BaseHTTPRequestHandler):
             return self._json({"error": "Nicht gefunden"}, 404)
         self._send(200, data, "text/html; charset=utf-8", {"Content-Security-Policy": BASELINE_CSP})
 
-    def _ics(self, letter_id):
-        """Calendar file made on request for a stored letter with a deadline (D-18)."""
+    def _ics(self, rest):
+        """Calendar file of one confirmed deadline: /ics/<letter>/<deadline>, or the old
+        /ics/<letter> for a card with exactly one such deadline (D-18, T-02-12)."""
+        parts = rest.split("/")
+        if not 1 <= len(parts) <= 2 or not all(LETTER_ID.match(p) for p in parts):
+            return self._json({"error": "Nicht gefunden"}, 404)
+        letter_id, deadline_id = parts[0], parts[1] if len(parts) == 2 else None
         try:
-            found = LETTER_ID.match(letter_id) and STATE["lotse"].ics_for(letter_id)
+            found = STATE["lotse"].ics_for(letter_id, deadline_id)
         except core.NotFound:
             found = None
         if not found:
             return self._json({"error": "Nicht gefunden"}, 404)
+        name = f"frist-{letter_id}" + (f"-{deadline_id}" if deadline_id else "")
         self._send(200, found, "text/calendar; charset=utf-8",
-                   {"Content-Disposition": f'attachment; filename="frist-{letter_id}.ics"'})
+                   {"Content-Disposition": f'attachment; filename="{name}.ics"'})
 
     def _static(self, rel):
         """Serve a file from web/static: only inside STATIC and only for known suffixes.

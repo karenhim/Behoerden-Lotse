@@ -603,6 +603,7 @@ def test_baseline_iframe_sandboxed(web, monkeypatch, tmp_path):
 
 
 def test_ics_download(web, letter_file):
+    """Der alte Link /ics/<id> liefert nichts mehr aus einem KI-Vorschlag (Plan 02-06)."""
     deadline_text = "Amt Kalenderprobe Fristbrief Posteingang\nFrist: 15.01.2027\n"
     gold = {"sender": "Amt Kalender", "deadline": "2027-01-15", "action": "Unterlagen senden"}
     letter_file(deadline_text, gold)
@@ -611,12 +612,7 @@ def test_ics_download(web, letter_file):
     stored = body.decode("utf-8")
     lid = letter_ids_by_sender(web)["Amt Kalender"]
 
-    status, headers, ics = web.request("GET", f"/ics/{lid}")
-
-    assert status == 200
-    assert headers["content-type"] == "text/calendar; charset=utf-8"
-    assert headers["content-disposition"] == f'attachment; filename="frist-{lid}.ics"'
-    assert "DTSTART;VALUE=DATE:20270115" in ics.decode("utf-8")
+    assert web.request("GET", f"/ics/{lid}")[0] == 404  # nur Entwurf mit KI-Datum
     assert "/ics/" not in stored  # before the confirmation the fragment has no calendar link
 
     unsaved = "Amt Kalenderprobe Ohne Speichern Posteingang\nFrist: 15.01.2027\n"
@@ -628,7 +624,8 @@ def test_ics_download(web, letter_file):
         "SELECT id FROM letter WHERE consent_store = 0").fetchone()["id"]
     assert web.request("GET", f"/ics/{unsaved_id}")[0] == 404
 
-    for bad in ("../x", "zzzz", "0123456789", "%2e%2e%2fx"):
+    for bad in ("../x", "zzzz", "0123456789", "%2e%2e%2fx", f"{lid}/zzzz", f"{lid}/0123456789",
+                f"{lid}/../x", f"{lid}/a/b"):
         assert web.request("GET", f"/ics/{bad}")[0] == 404, bad
 
     no_deadline = "Amt Kalenderprobe Ohne Frist Posteingang\nBitte melden.\n"
@@ -637,6 +634,33 @@ def test_ics_download(web, letter_file):
                                  body=no_deadline.encode("utf-8"), headers=LETTER_FILENAME)
     assert "/ics/" not in fragment.decode("utf-8")
     assert web.request("GET", f"/ics/{letter_ids_by_sender(web)['Amt Ohnefrist']}")[0] == 404
+
+
+def test_ics_download_per_confirmed_deadline_and_old_link_for_exactly_one(web, tmp_path):
+    import test_evidence as ev
+    lotse = web.lotse
+    lotse.llm = ev.Model(ev.multiple(), ev.MULTIPLE)
+    web.request("POST", "/api/letters?send=1&store=1&learn=0", body=ev.MULTIPLE.encode(),
+                headers=LETTER_FILENAME)
+    letter_id = lotse.conn.execute("SELECT id FROM letter").fetchone()["id"]
+    state = lotse.review_state(letter_id)
+    deadline_id = lambda card, action: next(t["id"] for t in card["tasks"] if t["action"] == action)  # noqa: E731
+    assert web.request("GET", f"/ics/{letter_id}")[0] == 404  # Entwurf
+    card = lotse.confirm_letter(letter_id, state["current"], state["version"],
+                                draft_id=state["draft_id"])
+    task = deadline_id(card, "Formblatt 3")
+
+    status, headers, body = web.request("GET", f"/ics/{letter_id}/{task}")
+    assert status == 200 and headers["content-type"] == "text/calendar; charset=utf-8"
+    assert headers["content-disposition"] == f'attachment; filename="frist-{letter_id}-{task}.ics"'
+    assert "DTSTART;VALUE=DATE:20270429" in body.decode("utf-8")
+    second = web.request("GET", f"/ics/{letter_id}/{deadline_id(card, 'Bescheinigung')}")
+    assert second[0] == 200 and "DTSTART;VALUE=DATE:20270502" in second[2].decode("utf-8")
+    assert web.request("GET", f"/ics/{letter_id}")[0] == 404  # zwei Fristen: mehrdeutig
+    assert web.request("GET", f"/ics/{letter_id}/0123456789")[0] == 404
+    html = web.request("GET", "/uebersicht")[2].decode("utf-8")
+    assert html.count(f'href="/ics/{letter_id}/') >= 2
+    assert f'href="/ics/{letter_id}/{task}"' in html
 
 
 # --- Plan 02-06: Hierarchie, Quellen und gezieltes Hinzufügen ----------------------------------
