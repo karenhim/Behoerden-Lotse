@@ -104,3 +104,148 @@ def test_upload_identity_uses_only_complete_text_and_manifest(isolated, monkeypa
     assert rows["D1"][:40] == rows["E1"][:40]
     assert not bafoeg_holdout.is_holdout(rows["D1"])
     assert not bafoeg_holdout.is_holdout(rows["E1"] + " Weitere Unterlage.")
+
+
+# --- Plan 02-07, Aufgabe 1: reservierte Briefe an allen Lernzugängen ausschließen -----------------
+
+import sqlite3
+import subprocess
+from copy import deepcopy
+
+import seed_memory
+from memory import Memory
+
+GOLD = {"sender": "Amt für Ausbildungsförderung", "deadline": "2027-04-29",
+        "action": "Formblatt 3 senden"}
+FREEZE_COMMIT = "eeda78d"
+
+
+def texts():
+    return {row["id"]: row["text"] for row in records()}
+
+
+def stored_text(lotse, letter_file, text, learn=True):
+    path = letter_file(text, GOLD)
+    return lotse.start_letter(path, send=True, store=True, learn=learn)["id"]
+
+
+def rows_of(lotse, table):
+    return lotse.conn.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
+
+
+def confirm_values(lotse, letter_id):
+    state = lotse.review_state(letter_id)
+    values = deepcopy(state["current"])
+    values["summary"]["goal"] = "BAföG-Förderung erhalten"  # the stub model gives no goal
+    return values, state["version"]
+
+
+def test_freeze_commit_and_manifest_come_before_any_learning_writer():
+    git = ["git", "-C", str(ROOT)]
+    try:
+        verified = subprocess.run(git + ["rev-parse", "--verify", f"{FREEZE_COMMIT}^{{commit}}"],
+                                  capture_output=True, text=True)
+    except OSError:
+        pytest.skip("git nicht verfügbar")
+    assert verified.returncode == 0, "Freeze-Commit nicht in der Historie lesbar"
+    ancestor = subprocess.run(git + ["merge-base", "--is-ancestor", FREEZE_COMMIT, "HEAD"])
+    assert ancestor.returncode == 0
+    for name in ("split.json", "letters.jsonl"):  # the frozen files are byte-identical to the freeze
+        frozen = subprocess.run(git + ["show", f"{FREEZE_COMMIT}:gold/bafoeg/{name}"],
+                                capture_output=True)
+        assert frozen.returncode == 0
+        assert frozen.stdout.replace(b"\r\n", b"\n") == \
+            (DATA / name).read_bytes().replace(b"\r\n", b"\n"), name
+
+
+@pytest.mark.parametrize("which", ["E1", "E1-T"])
+def test_reserved_upload_under_a_fresh_id_leaves_no_learning_signal(lotse, letter_file, which):
+    text = texts()[which]
+    letter_id = stored_text(lotse, letter_file, text)
+    assert lotse.conn.execute("SELECT consent_learn FROM letter").fetchone()[0] == 1
+    result = lotse.correct_letter(letter_id, "deadline", "2027-04-29")  # the old single path
+    assert result["saved"] is False
+    assert rows_of(lotse, "corrections") == 0
+    assert lotse.conn.execute("SELECT corrected_at FROM letter").fetchone()[0] is None
+    values, version = confirm_values(lotse, letter_id)
+    lotse.confirm_letter(letter_id, values, version)  # the card itself is still possible
+    assert rows_of(lotse, "confirmed_card") == 1
+    assert rows_of(lotse, "learning_event") == 0 and rows_of(lotse, "corrections") == 0
+    assert lotse.memory.search(text, k=5) == []
+
+
+def test_memory_add_refuses_reserved_text_but_accepts_a_development_letter(lotse):
+    rows = texts()
+    kept = lotse.memory.add(source_id="a", letter_type="other", masked_text=rows["E1"],
+                            field="deadline", wrong=None, right="2027-04-29")
+    assert kept is False and rows_of(lotse, "corrections") == 0
+    assert rows["D1"][:40] == rows["E1"][:40]  # same beginning, different letter
+    kept = lotse.memory.add(source_id="b", letter_type="other", masked_text=rows["D1"],
+                            field="deadline", wrong=None, right="2027-04-29")
+    assert kept is True and rows_of(lotse, "corrections") == 1
+    assert [hit["source_id"] for hit in lotse.memory.search(rows["D1"], k=5)] == ["b"]
+
+
+def test_development_letter_with_consent_stays_usable_for_learning(lotse, letter_file):
+    text = texts()["D1"]
+    letter_id = stored_text(lotse, letter_file, text)
+    assert lotse.correct_letter(letter_id, "deadline", "2027-04-29")["saved"] is True
+    assert rows_of(lotse, "corrections") == 1
+    assert lotse.memory.search(text, k=5)
+
+
+def test_search_and_listing_hide_reserved_rows_that_are_already_stored(lotse):
+    rows = texts()
+    now = "2026-12-25T10:00:00"
+    for source, text in (("old-reserved", rows["E1"]), ("old-dev", rows["D1"])):
+        lotse.conn.execute(  # old stock: written before the filter existed
+            "INSERT INTO corrections (source_id, letter_type, masked_text, field, wrong, right,"
+            " created_at, origin) VALUES (?, 'other', ?, 'deadline', NULL, '2027-04-29', ?, 'legacy')",
+            (source, text, now))
+    assert rows_of(lotse, "corrections") == 2  # the stored rows stay untouched
+    for query in (rows["E1"], rows["E1-T"], rows["D1"]):
+        assert [hit["source_id"] for hit in lotse.memory.search(query, k=5)] == ["old-dev"]
+    assert [c["source_id"] for c in lotse.memory.all()] == ["old-dev"]
+
+
+def test_seed_takes_over_no_reserved_letter(tmp_path, monkeypatch):
+    rows = texts()
+    gold = tmp_path / "mini.jsonl"
+    gold.write_text("\n".join(json.dumps({"id": key, "letter_type": "other", "text": rows[key],
+                                          "gold": {"sender": "x", "deadline": None, "action": "y"}})
+                              for key in ("E1", "D1")) + "\n", encoding="utf-8")
+    monkeypatch.setattr(seed_memory, "load_traces", lambda tag: [])
+    monkeypatch.setattr(seed_memory, "mistakes", lambda traces: [
+        {"id": key, "letter_type": "other", "field": "deadline", "predicted": None,
+         "gold": "2027-04-29", "reason": "fehlt"} for key in ("E1", "D1")])
+    memory = Memory(tmp_path / "lotse.db")
+    try:
+        assert seed_memory.seed("v0", memory, gold_path=gold) == 1
+        assert [r["source_id"] for r in memory.all()] == ["D1"]
+        assert memory.count() == 1
+    finally:
+        memory.close()
+
+
+@pytest.mark.parametrize("dry_run", [True, False])
+def test_legacy_import_skips_reserved_rows(lotse, tmp_path, dry_run):
+    rows = texts()
+    source = tmp_path / "alt" / "memory.db"
+    source.parent.mkdir()
+    conn = sqlite3.connect(source)
+    conn.execute("CREATE TABLE corrections (id INTEGER PRIMARY KEY AUTOINCREMENT, source_id TEXT,"
+                 " letter_type TEXT, masked_text TEXT NOT NULL, field TEXT NOT NULL, wrong TEXT,"
+                 " right TEXT, created_at TEXT NOT NULL)")
+    conn.executemany(
+        "INSERT INTO corrections (source_id, letter_type, masked_text, field, wrong, right,"
+        " created_at) VALUES (?, 'other', ?, 'deadline', NULL, '2027-04-29', '2026-12-01T10:00:00')",
+        [("alt-reserved", rows["E1-T"]), ("alt-dev", rows["D1"])])
+    conn.commit()
+    conn.close()
+    result = lotse.import_legacy(source, dry_run=dry_run)
+    assert result == {"read": 2, "inserted": 1, "skipped": 1, "dry_run": dry_run}
+    assert rows_of(lotse, "corrections") == (0 if dry_run else 1)
+    if not dry_run:
+        assert lotse.import_legacy(source) == {"read": 2, "inserted": 0, "skipped": 2,
+                                               "dry_run": False}
+        assert [c["source_id"] for c in lotse.memory.all()] == ["alt-dev"]
