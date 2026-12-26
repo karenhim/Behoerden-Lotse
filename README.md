@@ -63,13 +63,47 @@ Die App läuft unter http://127.0.0.1:8000 und öffnet den Browser. Der Server b
 Optionen: `--port`, `--no-open` (Browser nicht öffnen), `--db` (andere Datenbankdatei) und
 `--offline`.
 
+### 4. Offline-Durchlauf mit den Demobriefen
+
 ```
-.venv\Scripts\python.exe app.py --offline
+.venv\Scripts\python.exe app.py --offline --db data\demo.db
 ```
 
-Im Offline-Modus gibt es keine Modellaufrufe. Die App antwortet nur auf die Beispielbriefe aus
-`gold/samples` mit vorbereiteten Antworten aus dem Goldset. Das ist ein Notnagel für eine Demo
-ohne Netz, kein Ersatz für die Analyse eigener Briefe.
+Der Offline-Start braucht weder einen API-Schlüssel noch eine Verbindung nach außen. Er nutzt
+dieselben Wege wie die Online-App (Hochladen, Prüfen, Bestätigen, Übersicht, Kalender), ersetzt
+aber das Modell durch gespeicherte Antworten. Diese Antworten liegen in
+`demo/bafoeg/responses.json`, die vier erfundenen Briefe in `demo/bafoeg/briefe/`:
+
+| Fall | Erster Brief | Zweiter Brief |
+|---|---|---|
+| 1 | `fall-1-brief-1.txt` | `fall-1-brief-2.txt` |
+| 2 | `fall-2-brief-1.txt` | `fall-2-brief-2.txt` |
+
+Eingabepfade: unter „Beispielbrief“ auf der Startseite stehen genau diese vier Dateien. Dieselben
+Dateien lassen sich auch über „Datei wählen“ hochladen. Die Antwort wird nach dem vollständigen
+Brieftext gewählt, nicht nach dem Briefanfang. Jeder andere Brief, auch ein Demobrief mit einer
+Änderung, bekommt die Meldung, dass es offline keine gespeicherte Antwort gibt. Es gibt keinen
+Rückgriff auf das echte Modell.
+
+Beobachtbare Schritte für einen Durchlauf:
+
+1. Einwilligungen „Senden“, „Speichern“ und „Lernen“ ankreuzen, den ersten Brief eines Falls
+   wählen, „Brief prüfen“.
+2. Die Ansicht „Prüfung vor dem Bestätigen“ lesen: Zusammenfassung, Behörde und Antrag. Mit
+   „Ändern“ lässt sich jeder Bereich bearbeiten. Geänderte Werte tragen „Von dir geändert“, der
+   ursprüngliche KI-Vorschlag bleibt aufklappbar.
+3. „Zusammenfassung und Zuordnung bestätigen“ klicken. Erst danach gibt es eine Karte.
+4. Den zweiten Brief desselben Falls hochladen und im Antragsbereich den vorhandenen Antrag
+   wählen. Wieder bestätigen.
+5. Unter „Behördenübersicht“ erscheinen die offene Aufgabe mit Frist, die beiden datierten
+   Belegstellen, der erledigte Nachweis und der Kalenderlink. Wer nur den zweiten Brief hochlädt,
+   findet dort „Keine Frist gefunden“ und den Link zum Nachreichen des ersten Briefs.
+6. Das Programm beenden und mit derselben `--db` neu starten. Karten, Belege und Kalender
+   stehen wieder da.
+
+Die Fragen und die Musterlösung für die Testerinnen stehen getrennt in `testfaelle/bafoeg/`. Sie
+gehören nicht zur App und werden von ihr nie gelesen. Die Replays belegen einen reproduzierbaren
+Ablauf. Die Trefferqualität eines echten Modells messen sie nicht.
 
 ---
 
@@ -184,6 +218,11 @@ Welches Modell wo läuft, steht in `config.example.yaml`.
 
 Die Tests laufen offline mit einem Modell-Ersatz. Sie prüfen unter anderem Kern, Datenbank,
 Einwilligung, Weboberfläche, Import, Kostenprotokoll und die deutsche Baseline-Seite.
+
+`tests/test_bafoeg_e2e.py` startet die App wie `app.py --offline` (einmal auch als eigenen Prozess
+und in einem frischen Clone), sperrt jede Verbindung außer Loopback und spielt beide Briefpaare
+über echte HTTP-Anfragen durch. Es ersetzt keinen Durchlauf im Browser: Fokus, Sperren der
+Bereiche und Klicks prüft nur ein Mensch (siehe die Phasen-Abnahme).
 
 ---
 
@@ -310,7 +349,10 @@ correct.py        Korrektur (Kommandozeile)
 import_memory.py  einmaliger Import des Altbestands
 analysis.py       Kennzahlen und Wochenkosten
 grader.py, sweep.py, compare.py, seed_memory.py, reflection.py, viewer.py   Evaluationswerkzeug
-gold/             Goldset und Beispielbriefe
+gold/             Goldset und Beispielbriefe (Evaluation, Online-Beispiele)
+demo/bafoeg/      gespeicherte Antworten und Demobriefe für `--offline`
+offline_replay.py Adapter, der diese Antworten statt des Modells liefert
+testfaelle/       erfundene Briefpaare und Musterlösungen für die Testerinnen
 runs/             Ergebnisse je Lauf (JSONL, Ausnahme des Evaluationswerkzeugs)
 tests/            Offline-Tests
 ```
