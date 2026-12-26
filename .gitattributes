@@ -1,0 +1,3 @@
+# Briefdateien byte-genau mit LF halten (Demo-Replays und Teamfälle werden verglichen)
+demo/bafoeg/briefe/*.txt text eol=lf
+testfaelle/**/*.txt text eol=lf
