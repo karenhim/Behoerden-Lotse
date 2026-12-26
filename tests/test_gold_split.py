@@ -334,4 +334,4 @@ def test_offline_session_reads_neither_gold_texts_nor_test_cases_nor_the_hold_ou
     assert not [p for p in opened if under(p, "tests")]
     gold = [p for p in opened if under(p, "gold")]
     assert set(gold) <= {(DATA / "split.json").resolve()}, gold  # nur das Manifest, nie Texte
-    assert (ROOT / "demo" / "bafoeg" / "responses.json").resolve() in set(opened)
+    assert (ROOT / "demo" / "bafoeg" / "briefe" / "fall-1-brief-1.txt").resolve() in set(opened)

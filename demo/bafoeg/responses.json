@@ -1,0 +1,205 @@
+{
+  "version": 1,
+  "note": "Gespeicherte Modellantworten für die vier erfundenen Demobriefe. Der Offline-Adapter wählt sie über den SHA-256 des vollständigen geschwärzten Brieftexts. Fotos und Scans: Eintrag in `ocr` über den SHA-256 des gesendeten Bildblocks. Alles andere bleibt unbeantwortet.",
+  "letters": [
+    {
+      "id": "fall-1-brief-1",
+      "file": "fall-1-brief-1.txt",
+      "text_sha256": "8b5bb920de80841fe005a1a172417be54cb1891e24057db9b16d62843b1d5637",
+      "extraction": {
+        "sender": "Amt für Ausbildungsförderung",
+        "deadline": "2027-04-29",
+        "action": "Ihre Immatrikulationsbescheinigung für das Sommersemester 2027",
+        "letter_type": "other",
+        "confidence": {
+          "sender": 0.95,
+          "deadline": 0.9,
+          "action": 0.9
+        },
+        "evidence": {
+          "sender": {
+            "value": "Amt für Ausbildungsförderung",
+            "quote": "Absender: Amt für Ausbildungsförderung (fiktive Teststelle)"
+          },
+          "goal": {
+            "value": "BAföG-Förderung erhalten",
+            "quote": "Betreff: Zwei Unterlagen zu Ihrem Förderungsantrag"
+          },
+          "letter_date": {
+            "value": "2027-04-08",
+            "quote": "Datum: 8. April 2027"
+          },
+          "tasks": [
+            {
+              "action": {
+                "value": "Ihre Immatrikulationsbescheinigung für das Sommersemester 2027",
+                "quote": "1. Ihre Immatrikulationsbescheinigung für das Sommersemester 2027"
+              },
+              "deadline": {
+                "value": "2027-04-29",
+                "quote": "Bitte reichen Sie beide Unterlagen bis zum 29. April 2027 ein."
+              }
+            },
+            {
+              "action": {
+                "value": "die Einkommenserklärung eines Elternteils (Formblatt 3)",
+                "quote": "2. die Einkommenserklärung eines Elternteils (Formblatt 3)"
+              },
+              "deadline": {
+                "value": "2027-04-29",
+                "quote": "Bitte reichen Sie beide Unterlagen bis zum 29. April 2027 ein."
+              }
+            }
+          ]
+        }
+      },
+      "explanation": {
+        "de": "Das Amt für Ausbildungsförderung schreibt zu Ihrem Förderungsantrag. Es fehlen zwei Unterlagen: die Immatrikulationsbescheinigung für das Sommersemester 2027 und die Einkommenserklärung eines Elternteils (Formblatt 3). Bitte schicken Sie beide bis zum 29. April 2027 und nennen Sie das Vorgangszeichen.",
+        "en": "The funding office is writing about your application. Two documents are missing: your enrolment certificate for the summer semester 2027 and a parent's income statement (form 3). Please send both by 29 April 2027 and quote the case reference."
+      }
+    },
+    {
+      "id": "fall-1-brief-2",
+      "file": "fall-1-brief-2.txt",
+      "text_sha256": "19e4147a06c58ad60ac31b78e587c424df31fe0184ceacdde894a733d02cac8a",
+      "extraction": {
+        "sender": "Amt für Ausbildungsförderung",
+        "deadline": null,
+        "action": "Einkommenserklärung (Formblatt 3)",
+        "letter_type": "other",
+        "confidence": {
+          "sender": 0.95,
+          "deadline": 0.6,
+          "action": 0.9
+        },
+        "evidence": {
+          "sender": {
+            "value": "Amt für Ausbildungsförderung",
+            "quote": "Absender: Amt für Ausbildungsförderung (fiktive Teststelle)"
+          },
+          "goal": {
+            "value": "BAföG-Förderung erhalten",
+            "quote": "Betreff: Rückmeldung zu Ihren Unterlagen"
+          },
+          "letter_date": {
+            "value": "2027-04-20",
+            "quote": "Datum: 20. April 2027"
+          },
+          "tasks": [
+            {
+              "action": {
+                "value": "Einkommenserklärung (Formblatt 3)",
+                "quote": "Die Einkommenserklärung (Formblatt 3) liegt uns weiterhin nicht vor."
+              },
+              "deadline": null
+            }
+          ]
+        }
+      },
+      "explanation": {
+        "de": "Das Amt für Ausbildungsförderung meldet sich zu Ihren Unterlagen. Die Immatrikulationsbescheinigung ist eingegangen, die Einkommenserklärung (Formblatt 3) fehlt noch. Für die Frist gilt das Schreiben vom 8. April.",
+        "en": "The funding office is replying about your documents. The enrolment certificate has arrived, the income statement (form 3) is still missing. The deadline in the letter of 8 April still applies."
+      }
+    },
+    {
+      "id": "fall-2-brief-1",
+      "file": "fall-2-brief-1.txt",
+      "text_sha256": "c704dae73d3d8fb5118aa3721cf5e3fd6e594c1789f54629e4bc70eaaa61fc0a",
+      "extraction": {
+        "sender": "Amt für Ausbildungsförderung",
+        "deadline": "2027-05-24",
+        "action": "eine Kopie Ihrer Lohnabrechnung für März 2027",
+        "letter_type": "other",
+        "confidence": {
+          "sender": 0.95,
+          "deadline": 0.9,
+          "action": 0.9
+        },
+        "evidence": {
+          "sender": {
+            "value": "Amt für Ausbildungsförderung",
+            "quote": "Absender: Amt für Ausbildungsförderung (fiktive Teststelle)"
+          },
+          "goal": {
+            "value": "BAföG-Förderung erhalten",
+            "quote": "Betreff: Fehlende Unterlagen zu Ihrem Förderungsantrag"
+          },
+          "letter_date": {
+            "value": "2027-05-03",
+            "quote": "Datum: 3. Mai 2027"
+          },
+          "tasks": [
+            {
+              "action": {
+                "value": "eine Kopie Ihrer Lohnabrechnung für März 2027",
+                "quote": "1. eine Kopie Ihrer Lohnabrechnung für März 2027"
+              },
+              "deadline": {
+                "value": "2027-05-24",
+                "quote": "Bitte reichen Sie beide Nachweise bis zum 24. Mai 2027 ein."
+              }
+            },
+            {
+              "action": {
+                "value": "eine Bescheinigung Ihrer Krankenkasse über Ihre Mitgliedschaft",
+                "quote": "2. eine Bescheinigung Ihrer Krankenkasse über Ihre Mitgliedschaft"
+              },
+              "deadline": {
+                "value": "2027-05-24",
+                "quote": "Bitte reichen Sie beide Nachweise bis zum 24. Mai 2027 ein."
+              }
+            }
+          ]
+        }
+      },
+      "explanation": {
+        "de": "Das Amt für Ausbildungsförderung braucht noch Unterlagen für Ihren Antrag. Gefordert sind eine Kopie Ihrer Lohnabrechnung für März 2027 und eine Bescheinigung Ihrer Krankenkasse über die Mitgliedschaft. Bitte reichen Sie beides bis zum 24. Mai 2027 ein.",
+        "en": "The funding office still needs documents for your application: a copy of your March 2027 payslip and a certificate of your health insurance membership. Please submit both by 24 May 2027."
+      }
+    },
+    {
+      "id": "fall-2-brief-2",
+      "file": "fall-2-brief-2.txt",
+      "text_sha256": "80c7fa2632210765b075b3759aca21e84ef37aa0fd32b12a13e3b2e1fa6f85e2",
+      "extraction": {
+        "sender": "Amt für Ausbildungsförderung",
+        "deadline": null,
+        "action": "Lohnabrechnung für März 2027",
+        "letter_type": "other",
+        "confidence": {
+          "sender": 0.95,
+          "deadline": 0.6,
+          "action": 0.9
+        },
+        "evidence": {
+          "sender": {
+            "value": "Amt für Ausbildungsförderung",
+            "quote": "Absender: Amt für Ausbildungsförderung (fiktive Teststelle)"
+          },
+          "goal": {
+            "value": "BAföG-Förderung erhalten",
+            "quote": "Betreff: Eingang einer Unterlage"
+          },
+          "letter_date": {
+            "value": "2027-05-14",
+            "quote": "Datum: 14. Mai 2027"
+          },
+          "tasks": [
+            {
+              "action": {
+                "value": "Lohnabrechnung für März 2027",
+                "quote": "Die Lohnabrechnung für März 2027 fehlt uns noch."
+              },
+              "deadline": null
+            }
+          ]
+        }
+      },
+      "explanation": {
+        "de": "Das Amt für Ausbildungsförderung meldet den Eingang Ihrer Mitgliedsbescheinigung. Die Lohnabrechnung für März 2027 fehlt noch. Es gilt die Frist aus dem Schreiben vom 3. Mai.",
+        "en": "The funding office confirms that your membership certificate has arrived. The March 2027 payslip is still missing. The deadline from the letter of 3 May applies."
+      }
+    }
+  ],
+  "ocr": []
+}

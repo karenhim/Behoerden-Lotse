@@ -2,7 +2,7 @@
 
     python app.py                       # http://127.0.0.1:8000
     python app.py --port 8080
-    python app.py --offline             # keine API-Aufrufe: vorbereitete Antworten für gold/samples
+    python app.py --offline             # kein Netz, kein Schlüssel: gespeicherte Antworten für die Demobriefe
     python app.py --db data/test.db     # andere Datenbankdatei
 
 Nur Standardbibliothek, jinja2 und core. Einfädig mit Absicht: eine Person, eine
@@ -23,13 +23,14 @@ from urllib.parse import parse_qs, unquote, urlsplit
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 
 import core
+import offline_replay
 
 HERE = Path(__file__).parent
 TEMPLATES = HERE / "web" / "templates"
 STATIC = HERE / "web" / "static"
 STATIC_TYPES = {".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8",
                 ".woff2": "font/woff2", ".txt": "text/plain; charset=utf-8"}
-SAMPLES_DIR = HERE / "gold" / "samples"
+SAMPLES_DIR = HERE / "gold" / "samples"  # online: Beispielbriefe für das echte Modell
 MAX_CORRECTION_BYTES = 10_000
 MAX_REVIEW_BYTES = 50_000  # review and confirm requests carry text fields only
 ALLOWED = {".txt", ".pdf", ".jpg", ".jpeg", ".png", ".webp"}
@@ -67,6 +68,26 @@ ENV.filters["de_date"] = german_date
 
 def render(name, **ctx):
     return ENV.get_template(name).render(**ctx)
+
+
+def samples_dir():
+    """Offline only the registered demonstration letters are offered, never other files."""
+    return offline_replay.DEMO_DIR if STATE["offline"] else SAMPLES_DIR
+
+
+def configure(offline=False, db=None, harness="v0", responses=None):
+    """Open the core with the model adapter of the chosen mode and return it.
+
+    Offline uses the replay adapter with stored answers; the online adapter is neither created
+    nor imported there. Online goes only through the established direct Claude adapter."""
+    if offline:
+        llm = offline_replay.ReplayLLM(responses)
+    else:
+        from llm import LLM
+        llm = LLM()
+    STATE["offline"] = bool(offline)
+    STATE["lotse"] = core.Lotse.open(db, llm, harness)
+    return STATE["lotse"]
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -146,7 +167,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         path = unquote(urlsplit(self.path).path)
         if path == "/":
-            samples = sorted(p.stem for p in SAMPLES_DIR.glob("*.txt"))
+            samples = sorted(p.stem for p in samples_dir().glob("*.txt"))
             return self._html(render("upload.html", samples=samples, active="upload",
                                      target=self._upload_target()))
         if path == "/uebersicht":
@@ -260,6 +281,8 @@ class Handler(BaseHTTPRequestHandler):
             self._json({"error": "Nicht gefunden"}, 404)
         except core.NotFound as exc:
             self._json({"error": exc.message or "Nicht gefunden"}, 404)
+        except offline_replay.OfflineAnswerMissing as exc:  # unknown input: never an online call
+            self._json({"error": str(exc)}, 400)
         except core.ConflictError as exc:
             self._conflict(exc)
         except core.CoreError as exc:
@@ -286,7 +309,7 @@ class Handler(BaseHTTPRequestHandler):
 
         sample = self.headers.get("X-Sample")
         if sample is not None:  # a bundled sample letter: no body, no temp file
-            path = SAMPLES_DIR / Path(unquote(sample)).name
+            path = samples_dir() / Path(unquote(sample)).name
             try:
                 found = path.suffix == ".txt" and path.is_file()
             except (OSError, ValueError):
@@ -390,21 +413,13 @@ def main():
     parser.add_argument("--port", type=int, default=8000)
     parser.add_argument("--harness", default="v0")
     parser.add_argument("--offline", action="store_true",
-                        help="keine API-Aufrufe; vorbereitete Antworten aus dem Goldset (nur Beispiele)")
+                        help="kein Netz und kein API-Schlüssel; gespeicherte Antworten nur für die "
+                             "mitgelieferten Demobriefe")
     parser.add_argument("--no-open", action="store_true")
     parser.add_argument("--db", default=None, help="Datenbankdatei (Standard: data/lotse.db)")
     args = parser.parse_args()
 
-    if args.offline:
-        import sys
-        sys.path.insert(0, str(HERE / "tests"))
-        from conftest import FakeLLM
-        from sweep import load_gold
-        llm, STATE["offline"] = FakeLLM(load_gold()), True
-    else:
-        from llm import LLM
-        llm = LLM()
-    STATE["lotse"] = core.Lotse.open(args.db, llm, args.harness)
+    configure(offline=args.offline, db=args.db, harness=args.harness)
 
     url = f"http://127.0.0.1:{args.port}"
     print(f"Behörden-Lotse läuft auf {url}  (Harness {args.harness}"
