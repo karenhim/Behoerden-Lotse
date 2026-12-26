@@ -287,3 +287,51 @@ def test_development_letter_with_the_same_beginning_still_yields_three_events(lo
     per_letter = lotse.conn.execute("SELECT letter_id, COUNT(*) FROM learning_event"
                                     " GROUP BY letter_id").fetchall()
     assert [tuple(r) for r in per_letter] == [(development, 3)]
+
+
+# --- Plan 02-08: der Offline-Demopfad liest weder Goldlabels noch Musterlösungen -------------------
+
+FORBIDDEN_IN_DEMO_PATH = ("conftest", "load_gold", "import sweep", "from sweep", "musterloesung",
+                          "testfaelle", "letters.jsonl")
+
+
+@pytest.mark.parametrize("name", ["app.py", "offline_replay.py"])
+def test_offline_demo_path_does_not_name_test_code_gold_labels_or_solutions(name):
+    source = (ROOT / name).read_text(encoding="utf-8")
+    for token in FORBIDDEN_IN_DEMO_PATH:
+        assert token not in source, f"{name} nennt {token}"
+    if name == "offline_replay.py":
+        assert "gold" not in source.lower()
+
+
+def test_offline_session_reads_neither_gold_texts_nor_test_cases_nor_the_hold_out(
+        offline_app, monkeypatch):
+    import builtins
+    import io
+
+    opened = []
+    real_open = io.open
+
+    def recording_open(file, *args, **kwargs):
+        if isinstance(file, (str, bytes, Path)):
+            opened.append(Path(file if not isinstance(file, bytes) else file.decode()).resolve())
+        return real_open(file, *args, **kwargs)
+
+    monkeypatch.setattr(io, "open", recording_open)
+    monkeypatch.setattr(builtins, "open", recording_open)
+    client = offline_app.client
+    names = ["fall-1-brief-1.txt", "fall-1-brief-2.txt", "fall-2-brief-1.txt", "fall-2-brief-2.txt"]
+    for name in names:
+        status, _, body = client.request("POST", "/api/letters?send=1&store=1&learn=1", body=b"",
+                                         headers={"X-Sample": name})
+        assert status == 200, body
+    client.request("GET", "/uebersicht")
+    client.request("GET", "/")
+
+    assert opened, "Die Aufzeichnung hat nichts erfasst"
+    under = lambda path, folder: ROOT / folder in path.parents or path == ROOT / folder  # noqa: E731
+    assert not [p for p in opened if under(p, "testfaelle")]
+    assert not [p for p in opened if under(p, "tests")]
+    gold = [p for p in opened if under(p, "gold")]
+    assert set(gold) <= {(DATA / "split.json").resolve()}, gold  # nur das Manifest, nie Texte
+    assert (ROOT / "demo" / "bafoeg" / "responses.json").resolve() in set(opened)

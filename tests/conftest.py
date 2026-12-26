@@ -117,6 +117,64 @@ def web(lotse):
 
 
 @pytest.fixture
+def net_guard():
+    """Blocks every connection except loopback for the test, in every thread of this process."""
+    from netguard import NetGuard
+    guard = NetGuard().install()
+    yield guard
+    guard.uninstall()
+
+
+class OfflineApp:
+    """The product start path `app.configure(offline=True)` behind a real HTTP server.
+
+    `restart()` closes the server and the core and opens the same database file again, as a
+    new program start would."""
+
+    def __init__(self, db_path, responses=None):
+        self.db_path = db_path
+        self.responses = responses
+        self.client = None
+        self._server = None
+        self.start()
+
+    def start(self):
+        import threading
+        from http.server import HTTPServer
+
+        import app
+        lotse = app.configure(offline=True, db=self.db_path, responses=self.responses)
+        self._server = HTTPServer(("127.0.0.1", 0), app.Handler)
+        threading.Thread(target=self._server.serve_forever, daemon=True).start()
+        self.client = WebClient(self._server.server_address[1], lotse)
+
+    def stop(self):
+        import app
+        self._server.shutdown()
+        self._server.server_close()
+        self.client.lotse.close()
+        app.STATE.update(lotse=None, offline=False)
+
+    def restart(self):
+        self.stop()
+        self.start()
+        return self.client
+
+
+@pytest.fixture
+def offline_app(tmp_path, net_guard, monkeypatch):
+    """Offline app on an empty temporary database, without any credentials, network blocked."""
+    for name in ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"):
+        monkeypatch.delenv(name, raising=False)
+    import app
+    saved = dict(app.STATE)
+    instance = OfflineApp(tmp_path / "lotse.db")
+    yield instance
+    instance.stop()
+    app.STATE.update(saved)
+
+
+@pytest.fixture
 def letter_file(tmp_path, lotse):
     """Factory: writes a letter into tmp_path and teaches the fake model its gold answer.
 
