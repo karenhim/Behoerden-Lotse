@@ -5,10 +5,10 @@ current_phase_name: Brief, Behörde, Ziel und Karte
 current_plan: 8
 status: executing
 stopped_at: Completed 02-07-PLAN.md
-last_updated: "2026-12-25T21:12:15.400Z"
+last_updated: "2026-12-26T10:48:11.417Z"
 last_activity: 2026-12-25
 last_activity_desc: Phase 01 complete, transitioned to Phase 2
-state_head: f4d588c5816896ec5108b30d4fb2ff839b642cbb
+state_head: 9cfb2153f2674976964d6b89b26b41e06cd32c17
 progress:
   total_phases: 4
   completed_phases: 1
@@ -110,6 +110,7 @@ Aktuelle Entscheidungen für die Arbeit:
 - [Phase 02]: 02-06: Übersicht zeigt offene Aufgabe, Frist und beide Briefzitate; Quellen nur bei passender Freigabe-SHA; Kalender nur aus bestätigten, belegten Fristen — USP Phase 2
 - [Phase 02]: Keine Migration 003: Nachträglich aktualisierte Frist bleibt ohne gezieltes Hinzufügen ein unbestätigter Vorschlag; Folgeaufgabe nach Phase 2 — Entscheidung Karen 2026-12-25, demo-sicher, keine weitere Einbahnstraßen-Änderung
 - [Phase 02]: 02-07: Drei Lernereignisse je Bestätigung (Zusammenfassung, Behörde, Ziel) nur mit Lernfreigabe und nicht für den eingefrorenen Testteil; atomar mit der Karte — LERN-01/02
+- [Phase 02]: Altbestand mit consent_learn=1 erzeugt bei neuer Bestätigung Lernereignisse; die alte Korrektur selbst gilt nicht als Bestätigung — Entscheidung Karen 2026-12-26
 
 ### Pending Todos
 
