@@ -1025,3 +1025,18 @@ def test_version_conflict_of_an_old_letter_returns_a_usable_form(legacy_web, rou
     end_values["summary"]["goal"] = LEGACY_GOAL
     status, body = send_form(web, returned, "confirm", end_values)
     assert status == 200, body
+
+
+# --- Plan 02-09: kein Absturz bei unplausiblem Monat (WR-01) ------------------------------------
+
+def test_letter_with_an_impossible_month_is_stored_and_can_be_checked(web, letter_file):
+    text = ("Amt Monatsprobe Posteingang\nBitte Unterlagen senden, es gilt die Frist aus"
+            " unserem Schreiben vom 8. 13.\n")
+    letter_file(text, {"sender": "Amt Monatsprobe", "deadline": None,
+                       "action": "Unterlagen senden"})
+    status, _, body = web.request("POST", "/api/letters?send=1&store=1", body=text.encode("utf-8"),
+                                  headers=LETTER_FILENAME)
+    assert status == 200, body.decode("utf-8")
+    lid = letter_id(web)
+    assert web.request("GET", f"/pruefung/{lid}")[0] == 200
+    assert web.request("GET", "/uebersicht")[0] == 200

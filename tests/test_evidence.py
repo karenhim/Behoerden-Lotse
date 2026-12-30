@@ -449,3 +449,31 @@ def test_duplicate_reference_sentence_resolves_once_and_other_sheet_does_not_mat
     status = evidence.build_status(letters)
     deadlines = {o["action"]: o["deadline"] for o in status["open_with_deadline"]}
     assert deadlines == {"Formblatt 3": "2027-04-29", "Formblatt 4": "2027-04-30"}
+
+
+# --- Plan 02-09: unplausibler Monat im Verweis (WR-01) ------------------------------------------
+
+@pytest.mark.parametrize("month", ["0.", "00.", "13.", "99."])
+def test_reference_with_an_impossible_month_is_dropped(month):
+    import evidence
+    sentence = f"Bitte beachten Sie die Frist aus unserem Schreiben vom 8. {month} 2027."
+    assert evidence.find_references(sentence) == []
+
+
+@pytest.mark.parametrize("month, label", [("1.", "8. Januar"), ("12.", "8. Dezember")])
+def test_reference_months_one_and_twelve_stay_valid(month, label):
+    import evidence
+    [ref] = evidence.find_references(f"Es gilt die Frist aus dem Schreiben vom 8. {month}")
+    assert (ref["label"], ref["month"]) == (label, int(month.rstrip(".")))
+
+
+def test_impossible_month_leaves_the_deadline_open_without_a_reference():
+    import evidence
+    text = ("Datum: 20. April 2027\n\nFormblatt 3 fehlt. Es gilt die Frist aus unserem"
+            " Schreiben vom 8. 13.\n")
+    letters = [letter("l1", "2027-04-20", 0, text, [
+        task("t1", "Formblatt 3", act=(text, "Formblatt 3 fehlt.", "l1", "2027-04-20"))])]
+    status = evidence.build_status(letters)
+    assert status["open_with_deadline"] == []
+    [open_task] = status["open_unknown"]
+    assert open_task["deadline"] is None and open_task["reference"] is None
