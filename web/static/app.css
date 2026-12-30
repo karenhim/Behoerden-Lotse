@@ -31,6 +31,11 @@
   box-sizing: border-box;
 }
 
+/* button und label setzen display und überstimmen sonst das hidden-Attribut */
+[hidden] {
+  display: none !important;
+}
+
 body {
   margin: 0;
   font-family: "Public Sans", system-ui, sans-serif;
