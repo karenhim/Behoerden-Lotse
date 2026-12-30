@@ -14,6 +14,7 @@ import json
 import os
 import re
 import tempfile
+import traceback
 import webbrowser
 from datetime import date
 from http.server import BaseHTTPRequestHandler, HTTPServer
@@ -165,6 +166,14 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if not self._guard(is_post=False):
             return
+        try:
+            self._page()
+        except Exception:  # every GET is a page, a file or a download: answer with a German page
+            traceback.print_exc()  # first, so the entry is there even if sending fails too
+            self._html(render("error.html"), 500)
+
+    def _page(self):
+        """The GET routes. They only read; an unexpected error is handled by do_GET."""
         path = unquote(urlsplit(self.path).path)
         if path == "/":
             samples = sorted(p.stem for p in samples_dir().glob("*.txt"))
