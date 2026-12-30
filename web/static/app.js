@@ -183,7 +183,7 @@
   });
 
   function post(form, route, endValues) {
-    var payload = { draft_id: form.dataset.draftId, version: Number(form.dataset.version),
+    var payload = { draft_id: form.dataset.draftId || null, version: Number(form.dataset.version),
                     end_values: endValues };
     return fetch("/api/letters/" + encodeURIComponent(form.dataset.letterId) + route,
                  { method: "POST",

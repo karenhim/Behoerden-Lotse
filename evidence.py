@@ -114,6 +114,8 @@ def find_references(text):
             continue
         month_raw = hit.group(2).casefold()
         month = _MONTH_NUMBER.get(month_raw) or int(month_raw.rstrip("."))
+        if not 1 <= month <= 12:  # OCR- oder Tippfehler: kein deutbarer Verweis, nichts erfinden
+            continue
         start += text[start:stop].index(quote)
         found.append({"quote": quote, "start": start, "stop": start + len(quote),
                       "day": int(hit.group(1)), "month": month,

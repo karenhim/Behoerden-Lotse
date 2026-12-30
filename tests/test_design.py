@@ -197,3 +197,14 @@ def test_no_inline_style_or_script():
         assert "<style" not in text, path.name
         assert not re.search(r"\sstyle\s*=", text), path.name
         assert not re.search(r"<script(?![^>]*\ssrc=)[^>]*>", text), path.name
+
+
+# --- Plan 02-09: das hidden-Attribut wirkt wirklich ----------------------------------------------
+
+def test_hidden_attribute_beats_the_display_rules():
+    css = re.sub(r"/\*.*?\*/", "", _css(), flags=re.S)  # eine Regel im Kommentar zählt nicht
+    blocks = [rule.group(2) for rule in re.finditer(r"([^{}]+)\{([^{}]*)\}", css)
+              if "[hidden]" in [s.strip() for s in rule.group(1).split(",")]
+              and css[:rule.start()].count("{") == css[:rule.start()].count("}")]  # nicht in @media
+    assert blocks, "keine [hidden]-Regel auf oberster Ebene"
+    assert any(re.search(r"(?<![-\w])display:\s*none\s*!important", b) for b in blocks), blocks

@@ -10,6 +10,7 @@ import sqlite3
 import time
 import unicodedata
 import uuid
+from contextlib import contextmanager
 from datetime import date
 from functools import lru_cache
 from pathlib import Path
@@ -670,6 +671,23 @@ class Lotse:
         return self.conn.execute("SELECT 1 FROM review_draft WHERE letter_id = ?",
                                  (letter_id,)).fetchone() is not None
 
+    @contextmanager
+    def _review_tx(self, letter_id):
+        """The write transaction of /review and /confirm.
+
+        The draft of an old letter only exists once this commits. A refused confirmation rolls it
+        back, so the state sent with the ConflictError must not name that draft: the next request
+        from the returned form would be refused as belonging to another letter.
+        """
+        had_draft = self.has_review_draft(letter_id)
+        try:
+            with db.tx(self.conn):
+                yield
+        except ConflictError as exc:
+            if exc.state and not had_draft:
+                exc.state["draft_id"] = None
+            raise
+
     def review_state(self, letter_id, override=None):
         """Current review state of a stored letter; None for a letter that was not stored.
 
@@ -859,7 +877,7 @@ class Lotse:
         as edited once its value differed from the original, even after a return to it.
         """
         _check_version(expected_version)
-        with db.tx(self.conn):
+        with self._review_tx(letter_id):
             letter, draft = self._locked_draft(letter_id, draft_id)
             if draft["status"] == "confirmed":
                 raise ConflictError("Dieser Brief ist schon bestätigt.", self.review_state(letter_id))
@@ -900,7 +918,7 @@ class Lotse:
         transaction covers application, card, tasks and evidence (T-02-06).
         """
         _check_version(expected_version)
-        with db.tx(self.conn):
+        with self._review_tx(letter_id):
             letter, draft = self._locked_draft(letter_id, draft_id)
             original = json.loads(draft["original_json"])
             original["proposal"] = proposal = _upgrade_proposal(original["proposal"])

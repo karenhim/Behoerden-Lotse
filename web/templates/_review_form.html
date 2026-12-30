@@ -1,4 +1,4 @@
-<form class="bestaetigung" data-letter-id="{{ id }}" data-draft-id="{{ review.draft_id }}" data-version="{{ review.version }}">
+<form class="bestaetigung" data-letter-id="{{ id }}" data-draft-id="{{ review.draft_id or '' }}" data-version="{{ review.version }}">
   <h3>Prüfung vor dem Bestätigen</h3>
   <p class="ki-hinweis"><strong>{{ review.ki_label }}</strong></p>
 {% if message %}
