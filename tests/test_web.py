@@ -1040,3 +1040,44 @@ def test_letter_with_an_impossible_month_is_stored_and_can_be_checked(web, lette
     lid = letter_id(web)
     assert web.request("GET", f"/pruefung/{lid}")[0] == 200
     assert web.request("GET", "/uebersicht")[0] == 200
+
+
+# --- Plan 02-09: Fehler in GET-Routen (WR-02) ---------------------------------------------------
+
+LETTER_SENTENCE = "Sie muessen 1.234 Euro aus Ihrem Bescheid zurueckzahlen."
+SECRET_PATH = "C:/Users/studentin/data/lotse.db"
+INTERNALS = ("RuntimeError", LETTER_SENTENCE, SECRET_PATH)
+
+
+def fail(*args, **kwargs):
+    raise RuntimeError(f"{LETTER_SENTENCE} ({SECRET_PATH})")
+
+
+@pytest.mark.parametrize("path, method", [
+    ("/uebersicht", "case_overview"),
+    ("/pruefung/0123456789", "review_state"),
+    ("/lernen", "dashboard"),
+    ("/ics/0123456789", "ics_for"),
+    ("/?antrag=0123456789", "application_brief"),
+], ids=["uebersicht", "pruefung", "lernen", "ics", "startseite"])
+def test_failing_page_answers_in_german_without_internals_and_logs_the_error(
+        web, monkeypatch, capfd, path, method):
+    monkeypatch.setattr(web.lotse, method, fail)
+    status, headers, body = web.request("GET", path)
+    html = body.decode("utf-8")
+
+    assert status == 500
+    assert headers["content-type"] == "text/html; charset=utf-8"
+    assert headers["content-security-policy"] == "default-src 'self'"
+    assert headers["x-content-type-options"] == "nosniff"
+    assert headers["referrer-policy"] == "no-referrer"
+    assert '<html lang="de">' in html and "Das hat nicht geklappt" in html
+    assert 'class="fehler" role="alert"' in html and 'href="/uebersicht"' in html
+    for internal in INTERNALS + ("Traceback",):
+        assert internal not in html, internal
+    logged = capfd.readouterr().err
+    for internal in INTERNALS + ("Traceback",):
+        assert internal in logged, internal
+
+    monkeypatch.undo()
+    assert web.request("GET", "/")[0] == 200  # der Server beantwortet die nächste Anfrage
