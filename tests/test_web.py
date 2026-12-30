@@ -1042,6 +1042,20 @@ def test_letter_with_an_impossible_month_is_stored_and_can_be_checked(web, lette
     assert web.request("GET", "/uebersicht")[0] == 200
 
 
+def test_letter_with_a_dotless_i_month_is_stored_and_can_be_checked(web, letter_file):
+    # WR-03: OCR oder eine defekte PDF-Schriftkodierung kann „i“ als U+0131 liefern.
+    text = ("Amt Schriftprobe Posteingang\nBitte Unterlagen senden, es gilt die Frist aus"
+            " unserem Schreiben vom 8. Apr\u0131l.\n")
+    letter_file(text, {"sender": "Amt Schriftprobe", "deadline": None,
+                       "action": "Unterlagen senden"})
+    status, _, body = web.request("POST", "/api/letters?send=1&store=1", body=text.encode("utf-8"),
+                                  headers=LETTER_FILENAME)
+    assert status == 200, body.decode("utf-8")
+    lid = letter_id(web)
+    assert web.request("GET", f"/pruefung/{lid}")[0] == 200
+    assert web.request("GET", "/uebersicht")[0] == 200
+
+
 # --- Plan 02-09: Fehler in GET-Routen (WR-02) ---------------------------------------------------
 
 LETTER_SENTENCE = "Sie muessen 1.234 Euro aus Ihrem Bescheid zurueckzahlen."

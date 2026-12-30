@@ -453,7 +453,8 @@ def test_duplicate_reference_sentence_resolves_once_and_other_sheet_does_not_mat
 
 # --- Plan 02-09: unplausibler Monat im Verweis (WR-01) ------------------------------------------
 
-@pytest.mark.parametrize("month", ["0.", "00.", "13.", "99."])
+# WR-03: re.I lässt „i“ auch auf U+0131 und U+0130 passen; der Treffer ist kein Monatsname.
+@pytest.mark.parametrize("month", ["0.", "00.", "13.", "99.", "Apr\u0131l", "Jun\u0130"])
 def test_reference_with_an_impossible_month_is_dropped(month):
     import evidence
     sentence = f"Bitte beachten Sie die Frist aus unserem Schreiben vom 8. {month} 2027."
