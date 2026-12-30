@@ -17,7 +17,7 @@ findings:
     title: "`do_GET` fängt keine Ausnahmen, der Browser bekommt eine leere Antwort"
   - id: WR-03
     severity: warning
-    disposition: open
+    disposition: fixed
     title: "`find_references` wirft `ValueError` bei Monatsnamen mit „ı“ oder „İ“"
   - id: IN-01
     severity: info
@@ -51,9 +51,9 @@ findings:
     severity: info
     disposition: open
     title: "Nach „Änderung übernehmen“ wird der Fokus nicht neu gesetzt"
-open: 9
+open: 8
 total: 12
-recorded: 2026-12-30T10:17:07.859Z
+recorded: 2026-12-30T10:30:51.388Z
 ---
 
 # Phase 02: Code Review Disposition
@@ -63,7 +63,7 @@ recorded: 2026-12-30T10:17:07.859Z
 | CR-01 | critical | fixed | 6ebaaff, f8a6e20 |
 | WR-01 | warning | fixed | b3e13cc |
 | WR-02 | warning | fixed | 52c203a, 535b191 |
-| WR-03 | warning | open | - |
+| WR-03 | warning | fixed | 02-REVIEW-FIX.md (c96a2ff) |
 | IN-01 | info | open | - |
 | IN-02 | info | open | - |
 | IN-03 | info | open | - |
