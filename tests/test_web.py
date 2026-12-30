@@ -1081,3 +1081,36 @@ def test_failing_page_answers_in_german_without_internals_and_logs_the_error(
 
     monkeypatch.undo()
     assert web.request("GET", "/")[0] == 200  # der Server beantwortet die nächste Anfrage
+
+
+def raw_get(port, path):
+    """Alles, was der Server auf dieser Verbindung schickt, bis er sie schließt."""
+    request = f"GET {path} HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n"
+    with socket.create_connection(("127.0.0.1", port), timeout=30) as sock:
+        sock.sendall(request.encode("ascii"))
+        chunks = []
+        while True:
+            chunk = sock.recv(4096)
+            if not chunk:
+                break
+            chunks.append(chunk)
+    return b"".join(chunks)
+
+
+def test_error_after_the_answer_started_sends_no_second_answer(web, monkeypatch, capfd):
+    import app
+    send_page = app.Handler._html
+
+    def send_then_fail(handler, html, status=200):
+        send_page(handler, html, status)
+        fail()
+
+    monkeypatch.setattr(app.Handler, "_html", send_then_fail)
+    data = raw_get(web.port, "/uebersicht")
+
+    assert re.findall(rb"HTTP/1\.[01] (\d{3}) ", data) == [b"200"]
+    head, body = data.split(b"\r\n\r\n", 1)
+    assert f"Content-Length: {len(body)}".encode("ascii") in head  # erster Inhalt vollständig
+    assert body.rstrip().endswith(b"</html>")
+    logged = capfd.readouterr().err
+    assert "Traceback" in logged and LETTER_SENTENCE in logged
