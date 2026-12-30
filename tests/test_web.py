@@ -966,3 +966,62 @@ def test_server_still_refuses_empty_or_textual_draft_ids(legacy_web, route, draf
 
     assert status == 400 and json.loads(body)["error"] == "Ungültige Anfrage."
     assert nothing_written(web) == NOTHING
+
+
+SECOND_LEGACY_ID = "cccccccccc"
+
+
+def copy_legacy_letter(web, new_id=SECOND_LEGACY_ID):
+    """Ein zweiter Altbestand-Brief: gleiche Zeile wie der erste, nur mit anderer ID."""
+    columns = [r["name"] for r in web.lotse.conn.execute("PRAGMA table_info(letter)")]
+    values = ", ".join("?" if c == "id" else c for c in columns)
+    web.lotse.conn.execute(f"INSERT INTO letter ({', '.join(columns)}) SELECT {values}"
+                           " FROM letter WHERE id = ?", (new_id, LEGACY_ID))
+
+
+def test_name_clash_of_a_second_old_letter_can_be_solved_in_the_returned_form(legacy_web):
+    web = legacy_web
+    copy_legacy_letter(web)
+    first = open_review_page(web)
+    end_values = first.end_values()
+    end_values["summary"]["goal"] = LEGACY_GOAL
+    status, body = send_form(web, first, "confirm", end_values)
+    assert status == 200, body
+
+    second = open_review_page(web, SECOND_LEGACY_ID)
+    end_values = second.end_values()
+    end_values["summary"]["goal"] = LEGACY_GOAL
+    end_values["goal"] = {"mode": "new", "name": second.fields["application_name"]}
+    status, body = send_form(web, second, "confirm", end_values)
+    assert status == 409, body
+    assert len(rows_in(web, "review_draft")) == 1  # die abgelehnte Bestätigung schreibt nichts
+
+    returned = ReviewForm(json.loads(body)["html"])  # wie showFailure(): Formular ersetzen
+    [existing] = [o for o in returned.options["application_choice"] if o not in ("", "new")]
+    returned.selected["application_choice"] = existing
+    status, body = send_form(web, returned, "confirm", returned.end_values())
+
+    assert status == 200, body
+    assert [r["application_id"] for r in web.lotse.conn.execute(
+        "SELECT application_id FROM confirmed_card")] == [existing, existing]
+    assert len(rows_in(web, "application")) == 1
+
+
+@pytest.mark.parametrize("route", ["review", "confirm"])
+def test_version_conflict_of_an_old_letter_returns_a_usable_form(legacy_web, route):
+    web = legacy_web
+    form = open_review_page(web)
+    form.attrs["data-version"] = "2"  # veralteter Stand, es gibt noch keinen Entwurf
+    end_values = form.end_values()
+    end_values["summary"]["goal"] = LEGACY_GOAL
+    if route == "review":
+        end_values = {"summary": end_values["summary"]}
+    status, body = send_form(web, form, route, end_values)
+    assert status == 409, body
+    assert nothing_written(web) == NOTHING
+
+    returned = ReviewForm(json.loads(body)["html"])
+    end_values = returned.end_values()
+    end_values["summary"]["goal"] = LEGACY_GOAL
+    status, body = send_form(web, returned, "confirm", end_values)
+    assert status == 200, body
