@@ -1,8 +1,8 @@
 ---
 phase: 02-brief-beh-rde-ziel-und-karte
-verified: 2026-12-26T21:00:00Z
-status: gaps_found
-score: 4/5 roadmap-truths verified (SC3 teilweise: Bedienfehler im Prüfschritt, Altbestand nicht prüfbar)
+verified: 2026-12-30T10:21:43Z
+status: human_needed
+score: "12/14 must-haves verified (Roadmap 4/5, Plan 02-09 8/9); offen: Zweitprüfung und Sichtprüfung im Browser"
 covered_files:
   - ".planning/phases/02-brief-beh-rde-ziel-und-karte/02-01-PLAN.md"
   - ".planning/phases/02-brief-beh-rde-ziel-und-karte/02-01-SUMMARY.md"
@@ -20,56 +20,41 @@ covered_files:
   - ".planning/phases/02-brief-beh-rde-ziel-und-karte/02-07-SUMMARY.md"
   - ".planning/phases/02-brief-beh-rde-ziel-und-karte/02-08-PLAN.md"
   - ".planning/phases/02-brief-beh-rde-ziel-und-karte/02-08-SUMMARY.md"
+  - ".planning/phases/02-brief-beh-rde-ziel-und-karte/02-09-PLAN.md"
+  - ".planning/phases/02-brief-beh-rde-ziel-und-karte/02-09-SUMMARY.md"
   - "app.py"
   - "core.py"
   - "evidence.py"
+  - "tests/test_design.py"
+  - "tests/test_evidence.py"
+  - "tests/test_web.py"
   - "web/static/app.css"
   - "web/static/app.js"
   - "web/templates/_review_form.html"
-covered_digest: "v4:sha256:8573615289fa052d77f04bef7400088cdf1b5f6d2a0a9eb3b8144d20e06d9527"
+  - "web/templates/error.html"
+covered_digest: "v5:sha256:996bb8a8115b955ab8d5a6bb590818c67b3a0b912d1ee2225648b85615661d9e"
 behavior_unverified: 0
 overrides_applied: 0
-gaps:
-  - truth: "Gespeicherte Briefe ohne Prüfentwurf (Altbestand, Link „Prüfen“ in der Übersicht) lassen sich im Browser prüfen und bestätigen"
-    status: failed
-    reason: "web/templates/_review_form.html:1 rendert data-draft-id=\"None\" (Jinja2 gibt None als Text aus, frisch belegt). app.js:186 sendet den String \"None\". app.py:366-368 lässt nur null oder 10 Hexzeichen zu und antwortet 400. Betroffen ist echter Bestand: data/lotse.db enthält 2 Briefe aus Phase 1, die noch nie geprüft wurden. Kein Test deckt den Weg über das Formular ab (tests/test_review.py:972 prüft nur JSON direkt, test_web.py:829 nur einen offenen Entwurf)."
-    artifacts:
-      - path: "web/templates/_review_form.html"
-        issue: "data-draft-id=\"{{ review.draft_id }}\" erzeugt \"None\""
-      - path: "web/static/app.js"
-        issue: "post() sendet form.dataset.draftId unverändert"
-    missing:
-      - "Template: data-draft-id=\"{{ review.draft_id or '' }}\"; app.js: draft_id: form.dataset.draftId || null"
-      - "Web-Test: Altbestand-Brief anlegen, /pruefung/<id> rendern, data-draft-id auslesen und genau diesen Wert nach /confirm senden"
-  - truth: "Im Prüfschritt ist je Bereich eindeutig, ob man ändern oder übernehmen kann (D-09 bis D-11); „Name des neuen Antrags“ erscheint nur bei „Neuen Antrag anlegen“"
-    status: failed
-    reason: "app.css enthält keine [hidden]-Regel; button/.knopf {display:inline-block} (Z. 141) und label {display:block} (Z. 110) überschreiben das UA-Attribut hidden. „Ändern“ und „Änderung übernehmen“ sind in jedem Bereich gleichzeitig sichtbar, das Feld „Name des neuen Antrags“ ist immer sichtbar. HTTP-Tests können das nicht sehen. Die Daten bleiben korrekt (laut UI-Review), aber der zentrale Bedienschritt der Phase ist missverständlich."
-    artifacts:
-      - path: "web/static/app.css"
-        issue: "fehlt: [hidden] { display: none !important; }"
-    missing:
-      - "[hidden]-Regel ergänzen und im Browser mit „Ändern → Änderung übernehmen“ und „Antrag: neuer Antrag“ prüfen"
-  - truth: "Unplausible Monatsangaben im Brieftext führen nicht zum Absturz der Prüfansicht (Robustheit der belegten Vorschau)"
-    status: failed
-    reason: "evidence.find_references wirft IndexError bei „8. 13.“ (frisch reproduziert) und liefert bei Monat 0 „Dezember“ (WR-01). do_GET fängt keine Ausnahme (WR-02), der Browser bekommt eine abgebrochene Verbindung."
-    artifacts:
-      - path: "evidence.py"
-        issue: "Monat nicht auf 1 bis 12 geprüft (Z. 46-48, 115-122)"
-      - path: "app.py"
-        issue: "do_GET ohne try/except (Z. 165-187)"
-    missing:
-      - "Monatsbereich prüfen und Treffer verwerfen; do_GET mit deutscher Fehlerantwort absichern; je ein Test"
+re_verification:
+  previous_status: gaps_found
+  previous_score: "4/5"
+  gaps_closed:
+    - "Altbestand-Briefe lassen sich prüfen und bestätigen (CR-01)"
+    - "hidden-Attribut: die wirksame CSS-Regel ist vorhanden (sichtbare Wirkung im Browser bleibt menschliche Prüfung)"
+    - "Monatsangaben 0 oder über 12 und Fehler in GET-Routen führen nicht mehr zum Absturz (WR-01, WR-02)"
+  gaps_remaining: []
+  regressions: []
 deferred:
   - truth: "Meilenstein als vierter Prüfpunkt wird als Lernereignis gespeichert (LERN-01, vierter Teil)"
     addressed_in: "Phase 3"
     evidence: "ROADMAP Phase 3, Erfolgskriterium 4: „diese Bestätigung wird als vierter Prüfpunkt mit demselben Lernmechanismus wie in Phase 2 als Lernereignis gespeichert“. Phase 2 Erfolgskriterium 4 nennt nur Zusammenfassung, Behörde und Ziel."
 human_verification:
-  - test: "Offline-App mit leerer Datenbank starten (`python app.py --offline --db <leere Datei>`, Netz aus, ohne API-Schlüssel) und beide Fälle (April, Mai) über den Browser durchgehen"
-    expected: "Upload zeigt Prüfansicht mit KI-Kennzeichnung und beiden Zitaten; ein bewusster Klick auf „Zusammenfassung und Zuordnung bestätigen“ erzeugt genau eine Karte; Übersicht zeigt Behörde, Ziel, Meilenstein, Karte mit Aufgabe, Frist und Belegen; Kalenderlink liefert eine .ics."
+  - test: "Offline-App mit neuer, leerer Datenbank starten (`python app.py --offline --db <neuer Pfad außerhalb des Projekts>`, Netz aus, ohne API-Schlüssel) und beide Fälle (April, Mai) getrennt im Browser durchgehen. Deckt auch den human-check aus 02-08 ab; Ergebnis in der Phasen-UAT festhalten."
+    expected: "Upload zeigt Prüfansicht mit KI-Kennzeichnung und beiden Zitaten; ein bewusster Klick auf „Zusammenfassung und Zuordnung bestätigen“ erzeugt genau eine Karte; Übersicht zeigt Behörde, Ziel, Meilenstein, Karte mit Aufgabe, Frist und Belegen; Kalenderlink liefert eine .ics. Ohne --db würde in data/lotse.db geschrieben (IN-02)."
     why_human: "Der Ende-zu-Ende-Test ist ein reiner HTTP-Client und deckt keine DOM-Interaktion ab."
-  - test: "„Ändern“ je Bereich mit Tastatur (nach Behebung des [hidden]-Fehlers)"
-    expected: "„Ändern“ öffnet nur den gewählten Bereich, Fokus springt ins erste Feld, „Änderung übernehmen“ sperrt ihn wieder; nicht geöffnete Bereiche sind gesperrt; vor „Ändern“ ist „Änderung übernehmen“ nicht sichtbar."
-    why_human: "DOM-Fokus und Sichtbarkeit sind per HTTP nicht beobachtbar."
+  - test: "„Ändern“ und „Änderung übernehmen“ je Bereich, einmal mit Maus und einmal mit Tastatur (human-check aus 02-09, Aufgabe 2)"
+    expected: "In `/gsd-verify-work 2` mit einer leeren temporären Datenbank: Vor „Ändern“ ist in jedem Bereich nur „Ändern“ sichtbar, danach nur „Änderung übernehmen“, nach dem Übernehmen wieder nur „Ändern“. „Name des neuen Antrags“ erscheint nur bei „Neuen Antrag anlegen“. Einmal mit Maus, einmal mit Tastatur. Zusätzlich: Fokus springt nach „Ändern“ ins erste Feld; beobachten, wo der Fokus nach „Änderung übernehmen“ bleibt (IN-08)."
+    why_human: "insufficient_spec: Der Test belegt die CSS-Regel, nicht das Bild im Browser. Sichtbarkeit und Fokus sind per HTTP nicht beobachtbar."
   - test: "Behörde wechseln im Prüfschritt"
     expected: "Eingaben in den anderen Bereichen bleiben, der Antragsbereich bietet nur Anträge der neuen Behörde an und behält eine noch nicht übernommene Auswahl oder einen neuen Namen; „Name des neuen Antrags“ nur bei „Neuen Antrag anlegen“."
     why_human: "Formularzustand im Browser."
@@ -79,6 +64,9 @@ human_verification:
   - test: "Gemeinsamen Bestätigungsknopf wirklich anklicken, auch zweimal schnell"
     expected: "Genau eine Karte, drei Lernereignisse bei gespeicherter Lernfreigabe; Knopf nach dem ersten Klick gesperrt; danach Übersicht und Kalenderlink öffnen."
     why_human: "Echter Klick und Sperrzustand im DOM."
+  - test: "Einen Altbestand-Brief im Browser prüfen und bestätigen, auf einer Kopie: App beenden, data/lotse.db (samt lotse.db-wal, falls vorhanden) in einen Ordner außerhalb des Projekts kopieren, mit --db auf die Kopie starten, in der Übersicht „Prüfen“ wählen"
+    expected: "Das Formular lässt sich bestätigen. Nennt der Brief kein Ziel, erscheint zuerst eine Meldung und der Bereich Zusammenfassung öffnet sich; nach Eingabe des Ziels entsteht genau eine Karte. Keine Meldung „Ungültige Anfrage.“."
+    why_human: "JavaScript läuft in keinem Test; die echten Altbriefe können anders aufgebaut sein als der Testbrief."
   - test: ".ics im Browser herunterladen und in einer Kalender-App öffnen"
     expected: "Ganztägiger Termin am Fristtag (29.04.2027 bzw. 24.05.2027), Erinnerung drei Tage vorher; Beleg-Beschreibung wird nicht abgeschnitten (IN-06: Zeilen sind nicht gefaltet)."
     why_human: "Verhalten der Kalender-Anwendung."
@@ -92,126 +80,223 @@ human_verification:
     expected: "Übersicht zeigt Karte, Frist, Zitate und erledigten Nachweis unverändert."
     why_human: "Ergänzt den automatischen Neustart-Test um den echten Browser."
   - test: "Fachliche Zweitprüfung M1 bis M8: ist die prüfende Person („Karen“, 2026-12-25) tatsächlich eine zweite Person gegenüber der Autorin der Vorlage?"
-    expected: "Eine vom Autor verschiedene Teamperson hat die Einträge gegen die amtlichen Quellen gelesen; sonst Freigabe auf „pending“ setzen und nachholen."
+    expected: "Eine vom Autor verschiedene Person hat die Einträge gegen die amtlichen Quellen gelesen; sonst Freigabe auf „pending“ setzen und nachholen."
     why_human: "Unabhängigkeit der Prüfung ist aus dem Repo nicht belegbar (IN-05, Roadmap SC3 verlangt „von einer zweiten Person“)."
+  - test: "Die vier Verbote aus 02-09 bestätigen (ohne Prüfstufe, als unverified markiert): data/lotse.db weder öffnen noch beschreiben; Öffnen von /pruefung/<id> bestätigt und wählt nichts und legt keinen Entwurf an; Annahmeregel für draft_id nicht gelockert; Fehlerantwort ohne Brieftext, Typ, Meldung, Pfad und mit Konsoleneintrag"
+    expected: "Zustimmung je Verbot. Einschätzung des Verifiers (nicht bindend): alle vier eingehalten; das vierte gilt nur für GET-Routen, do_POST zeigt bei Status 500 weiter Ausnahmetyp und Meldung."
+    why_human: "Verbote mit Status unverified dürfen nicht stillschweigend als bestanden gelten."
 ---
 
 # Phase 2: Brief, Behörde, Ziel und Karte – Verifikationsbericht
 
 **Phasenziel:** Eine Studierende lädt einen erfundenen BAföG-Brief hoch, bestätigt die Zusammenfassung, bestätigt oder korrigiert Behörde und Ziel und sieht die Karte in der Behördenübersicht unter Behörde, Ziel und Meilenstein; jede Bestätigung wird ein Lernereignis, und der ganze Ablauf läuft ohne Netz.
-**Verifiziert:** 2026-12-26
-**Status:** gaps_found
-**Re-Verifikation:** Nein, Erstverifikation
+**Verifiziert:** 2026-12-30
+**Status:** human_needed
+**Re-Verifikation:** Ja, nach dem Lückenschluss 02-09
 
 ## Gesamturteil
 
-Der Hauptweg des Phasenziels (Upload, Prüfansicht, bewusste Bestätigung, Karte in der Übersicht, Lernereignisse, Offline-Betrieb) ist im Code vorhanden, verdrahtet und durch eine grüne Suite belegt. Die Phase ist aber nicht abnahmefähig, weil zwei belegte Fehler an genau dem Bedienschritt hängen, den das Ziel beschreibt, und ein weiterer echten Bestand betrifft:
+Die drei Lücken der Erstverifikation sind im Code geschlossen. Ich habe keine blockierende Lücke mehr gefunden. Die Phase ist trotzdem noch nicht abgenommen: JavaScript läuft in keinem Test, die sichtbare Wirkung der `[hidden]`-Regel ist ungeprüft, und die Unabhängigkeit der fachlichen Zweitprüfung ist aus dem Repo nicht belegbar.
 
-1. Altbestand-Briefe (in `data/lotse.db` liegen zwei) lassen sich im Browser nicht prüfen und bestätigen (CR-01).
-2. Die Prüfansicht zeigt wegen fehlender `[hidden]`-Regel „Ändern“ und „Änderung übernehmen“ gleichzeitig.
-3. Eine unplausible Monatsangabe im Brieftext bringt die Prüfansicht zum Absturz, und `do_GET` zeigt keine Fehlermeldung (WR-01, WR-02).
+Ein Restfehler bleibt offen (WR-03, unten selbst über HTTP reproduziert). Ich stufe ihn als Warnung ein, nicht als Blocker.
 
-Dazu kommen neun Browserprüfungen, die kein Test ersetzt. Das Urteil `gaps_found` hat nach der Entscheidungsregel Vorrang vor `human_needed`; die Browserpunkte stehen trotzdem im Frontmatter, damit sie nach der Lückenschließung nicht verloren gehen.
+## Die drei früheren Lücken
+
+| Lücke | Urteil | Eigener Beleg |
+|---|---|---|
+| 1. Altbestand nicht prüfbar (CR-01) | Geschlossen; echter Klick offen | Temporäre Altbestand-DB: `/pruefung/aaaaaaaaaa` liefert `data-draft-id=""`; die ausgelieferte `app.js`, in Node mit DOM-Attrappe ausgeführt, sendet bei leerem Attribut `draft_id: null`; `/confirm` mit diesem Wert: 200, 1 Karte, 3 Lernereignisse, Karte in der Übersicht. `_review_tx` (`core.py:674-689`) deckt den 409-Folgefehler ab, Tests grün |
+| 2. `[hidden]` wirkungslos | Geschlossen auf CSS-Ebene; Sichtbarkeit offen | `app.css:34-37` Regel auf oberster Ebene mit `display: none !important`, wird ausgeliefert; einzige `!important`-Regel, kann also nicht überstimmt werden. Alle vier Stellen, die `hidden` setzen (`_area_buttons.html`, `_goal_area.html`, `app.js:162-163`, `181`, `240`), wollen wirklich ausblenden |
+| 3. Absturz bei Monat und in GET (WR-01, WR-02) | Geschlossen für die gemeldeten Fälle | `find_references`: Monat 0, 13, 99 ergeben keinen Verweis, 1 und 12 gelten; `do_GET` (`app.py:169-180`) zeigt `error.html` mit 500 und schreibt den Traceback; keine zweite Antwort (`_response_started`), Tests am rohen Socket grün |
 
 ## Frisch ausgeführte Belege
 
-| Prüfung | Kommando | Ergebnis |
+Gesamtlauf mit dem Gruppenkommando aus `02-09-PLAN.md`, Aufgabe 3, auf `1b50874`:
+
+```
+web: exit 0, 98 passed in 44.26s
+review: exit 0, 163 passed in 29.79s
+rest: exit 0, 158 passed in 30.00s
+freigabe: exit 0, 1 passed in 0.03s
+datenbank: gleich
+rc=0
+```
+
+Zusammen 419 Tests unter `tests/` und die Freigabeprüfung. `git status --short` zeigt nach dem Lauf nur die schon vorher vorhandenen Einträge.
+
+### Verhaltensproben (temporäre Datenbanken außerhalb des Projekts)
+
+| Verhalten | Ergebnis | Status |
 |---|---|---|
-| Gesamte Suite | `.\.venv\Scripts\python.exe -m pytest -q tests -p no:cacheprovider` | 392 passed in 102 s |
-| Freigabetest | `.\.venv\Scripts\python.exe -m pytest -q tests/check_bafoeg_approval.py` | 1 passed |
-| CR-01, Ursache | Jinja2 mit `select_autoescape`, `x="{{ d }}"` mit `d=None` | `x="None"` |
-| CR-01, Annahmeregel | `app.py:366-368` gelesen | nur `None` oder 10 Hexzeichen, sonst 400 |
-| CR-01, Betroffenheit | `data/lotse.db` schreibgeschützt geöffnet | Tabellen `letter`, `corrections`, `usage`, 2 Briefe, noch ohne `review_draft` (Altbestand) |
-| WR-01 | `evidence.find_references('Frist aus unserem Schreiben vom 8. 13.')` | `IndexError: list index out of range` |
-| Hidden-Fehler | `grep hidden web/static/app.css` | keine Regel; `button {display:inline-block}` und `label {display:block}` vorhanden |
+| Altbestand mit Browserwert bestätigen | 200, 1 Karte, 3 Ereignisse, Übersicht 200 | PASS |
+| `app.js` sendet leere ID als `null`, vorhandene ID unverändert | `null` und `"0123456789"` | PASS |
+| `[hidden]`-Regel wird ausgeliefert | 200, Regel gefunden | PASS (nur Regel) |
+| Monat 0, 13, 99 / 1, 12 | keine Verweise / „8. Januar“, „8. Dezember“ | PASS |
+| Monatsname „Aprıl“ mit punktlosem i, U+0131 (WR-03) | Upload 500, Brief gespeichert, `/pruefung/<id>` 500, `/uebersicht` 200 | FAIL (Warnung) |
 
-Hinweis: Die Suite belegt, dass das, was getestet ist, grün ist. Sie hat die drei oben genannten Fehler nicht gefunden, weil kein Test den Weg Formular → Browser-Daten → Server für Altbestand abdeckt und HTTP-Tests keine CSS-Sichtbarkeit sehen.
+Probe-Skripte (`scripts/**/probe-*.sh`): keine vorhanden. Schritt 7c entfällt.
 
-## Beobachtbare Wahrheiten (Roadmap-Erfolgskriterien)
+## Beobachtbare Wahrheiten
+
+### Roadmap-Erfolgskriterien
 
 | # | Wahrheit | Status | Beleg |
 |---|---|---|---|
-| 1 | Upload liefert Zusammenfassungskarte mit Absender, Frist(en), Handlung, Ziel; wörtlicher Beleg je Vorschlag; Frist ohne Beleg = „keine Frist gefunden“; KI-Kennzeichnung | VERIFIED | `core.py:36` `KI_LABEL`, in `_result.html:3` und `_confirmed.html:3`; `test_evidence.py` (Fehlender Erstbrief, unbelegte Frist ersetzt keine gültige), Abnahmebeispiel April/Mai im E2E |
-| 2 | Bewusste Bestätigung ohne Vorauswahl, Korrektur einzelner Felder, .ics aus bestätigten Werten, Hinweis auf Upload-Portal oder BAföG Digital, nie E-Mail | VERIFIED (Daten- und Serverebene) | E2E `test_pair_reaches_confirmed_card_overview_and_calendar` (DTSTART 20270429 bzw. 20270524), `test_draft_is_no_card_and_has_no_calendar_before_the_deliberate_confirmation`, `test_bafoeg_sources` (Portallinks); kein `mailto`/„E-Mail“ in Templates oder `core.py` (grep). Browserbedienung siehe Wahrheit 3 und Human-Items |
-| 3 | Behörde aus fester Berliner Liste inkl. „Nicht in der Liste“, Ziel/Antrag vorgeschlagen, Studierende bestätigt oder wählt anders; Karte in der Übersicht unter Behörde, Ziel, Meilenstein, Briefkarte; Meilensteine M1 bis M8 mit Quelle, Abrufdatum, Zitat, zweite Person | FAILED (Bedienbarkeit) und UNCERTAIN (Zweitprüfung) | Fachlogik und Übersicht belegt (`test_review.py`, `authorities.json`, `milestones.json` mit 8 Einträgen, `review.json` approved). Aber: `[hidden]`-Fehler im Prüfschritt (Lücke 2), Altbestand nicht prüfbar (Lücke 1). Zweitprüfung: Prüferin „Karen“, im Repo nicht von der Autorin unterscheidbar (Human-Item 10) |
-| 4 | Lernereignis je Bestätigung/Korrektur an Zusammenfassung, Behörde, Ziel, nur mit Einwilligung, Typ; Vorschläge serverseitig, Browser sendet nur Endergebnis; Testteil des Gold-Sets (8 bis 12) eingefroren vor Lernereignissen | VERIFIED | `core.py:935,948-981` schreibt 3 Ereignisse in derselben Transaktion; Original aus serverseitigem Entwurf, Payload-Schlüssel auf `{draft_id, version, end_values}` begrenzt (`app.py:364`); Typenmatrix und Einwilligungsmatrix in `test_review.py`/`test_consent.py`; `gold/bafoeg/letters.jsonl` 10 Briefe, `split.json` v1 mit 10 Einträgen; Freeze-Commit `eeda78d` liegt vor dem Schreiber (`test_freeze_commit_and_manifest_come_before_any_learning_writer`) |
-| 5 | Demo-Ablauf ohne Netz mit gespeicherten Antworten und Quellkopien; automatischer E2E-Test genau für diesen Ablauf | VERIFIED | `offline_replay.py`, `demo/bafoeg/responses.json`, `tests/netguard.py` (Socket-Sperre prozessweit), `tests/test_bafoeg_e2e.py` (26 Tests, echter Prozess ohne Zugangsdaten, Neustart, frischer Clone) |
+| 1 | Zusammenfassungskarte mit wörtlichen Belegen, „keine Frist gefunden“, KI-Kennzeichnung | VERIFIED | `KI_LABEL` (`core.py:37`); `test_evidence`, E2E; Regression: Gruppen grün |
+| 2 | Bewusste Bestätigung, Korrektur, .ics aus bestätigten Werten, Portalweg, nie E-Mail | VERIFIED (Daten- und Serverebene) | E2E `test_pair_reaches_confirmed_card_overview_and_calendar`; Browserklick offen |
+| 3 | Behörde und Ziel wählen, Übersicht, Meilensteine M1 bis M8 mit Quelle, von zweiter Person gegengelesen | UNCERTAIN | Fachlogik, Übersicht und 8 Schritte belegt, Altbestand jetzt prüfbar. Offen: Unabhängigkeit der Zweitprüfung. Alle Commits dazu stammen von `karenhim`, `review.json` nennt „Karen“ |
+| 4 | Lernereignisse nur mit Einwilligung, Vorschläge serverseitig, Testteil vorher eingefroren | VERIFIED | Typen- und Einwilligungsmatrix in `test_review`/`test_consent`; 10 Briefe in `gold/bafoeg/letters.jsonl`; seit dem letzten Bericht keine Änderung an Goldset, Sperre oder Migrationen |
+| 5 | Ablauf ohne Netz, automatischer E2E-Test | VERIFIED | `offline_replay.py`, `tests/netguard.py`, `tests/test_bafoeg_e2e.py`, im Lauf grün |
 
-**Score:** 4 von 5 Wahrheiten verifiziert; Wahrheit 3 wegen Bedienfehlern nicht.
+### Zusätzliche Wahrheiten aus 02-09
 
-### Zu LERN-01 und dem Meilenstein-Prüfpunkt
+| # | Wahrheit | Status | Beleg |
+|---|---|---|---|
+| 1 | Altbestand mit Formular- und `app.js`-Werten prüfbar, mit und ohne „Änderung übernehmen“ | VERIFIED | `test_old_letter_is_checked_…` (4 Fälle), eigene Probe |
+| 2 | Drei Ereignisse mit Lernfreigabe, keines ohne | VERIFIED | derselbe Test |
+| 3 | Fehlendes Ziel: 400 mit Bereich summary, nichts gespeichert | VERIFIED | `test_old_letter_without_goal_…` |
+| 4 | Nach 409 aus dem zurückgelieferten Formular bestätigbar | VERIFIED | `test_name_clash_of_a_second_old_letter_…` |
+| 5 | `[hidden]`-Regel auf oberster Ebene | VERIFIED | `test_hidden_attribute_beats_the_display_rules`, Datei gelesen |
+| 6 | Im Browser ist je nur der gültige Knopf sichtbar (backstop) | UNCERTAIN (`insufficient_spec`) | Kein Browserbeleg; Human-Item 2 |
+| 7 | Monat 0 oder über 12 verworfen, Ansichten funktionieren, 1 und 12 gelten | VERIFIED | Tests in `test_evidence`/`test_web`, eigene Probe |
+| 8 | GET-Fehler: deutsche Seite ohne Interna, Traceback, Server läuft weiter | VERIFIED | `test_failing_page_…` (5 Routen) |
+| 9 | Nach begonnener Antwort keine zweite | VERIFIED | `test_error_after_the_answer_started_…` |
 
-LERN-01 nennt vier Prüfpunkte. Plan 02-07 schreibt für Meilenstein bewusst kein Ereignis. Die Roadmap deckt das: Phase-2-Erfolgskriterium 4 nennt nur drei Prüfpunkte, und Phase-3-Erfolgskriterium 4 (MEIL-02) weist den vierten Prüfpunkt ausdrücklich Phase 3 zu. In Phase 2 gibt es auch keine Meilenstein-Bestätigung, die ein Ereignis auslösen könnte (CONTEXT: „automatische Meilensteinzuordnung gehört zu Phase 3“, die Vorlage wird nur angezeigt). Das ist keine Lücke dieser Phase, aber die Nachverfolgung in REQUIREMENTS.md führt LERN-01 vollständig unter Phase 2. Empfehlung: LERN-01 erst als vollständig abhaken, wenn Phase 3 den vierten Prüfpunkt liefert, oder die Zeile in der Nachverfolgung teilen.
+**Score:** 12 von 14 (Roadmap 4 von 5, Plan 02-09 8 von 9). Kein Eintrag FAILED; 0 Wahrheiten als „vorhanden, Verhalten ungeprüft“.
 
-## Anforderungsabdeckung (alle 16 IDs der Phase)
+## Bewertung WR-03
 
-Quelle der IDs: Vereinigung der `requirements:`-Felder in 02-01 bis 02-08, abgeglichen mit der Phasenzeile in ROADMAP.md und der Nachverfolgung in REQUIREMENTS.md. Keine verwaiste ID: alle 16 stehen in mindestens einem Plan.
+**Stelle:** `evidence.py:46-48` und `115-116`. Unter `re.I` passt das „i“ im Muster auch auf „ı“ (U+0131) und „İ“ (U+0130); der Treffer steht dann nicht in `_MONTH_NUMBER`, und `int()` wirft `ValueError`.
+
+**Wirkung (ausgeführt):** Upload antwortet mit 500 und zeigt im JSON `ValueError: invalid literal for int() …`. Der Brief ist trotzdem gespeichert, seine Prüfansicht zeigt die Fehlerseite, er lässt sich nicht bestätigen. Übersicht und andere Briefe funktionieren.
+
+**Einstufung: Warnung.** Betroffen ist nur ein Satz mit „Frist“, einem Bezug wie „Schreiben vom“ und April, Juni oder Juli mit einem türkischen i-Zeichen. In einem deutschen Brief ist das praktisch nur durch defekte OCR oder PDF-Zeichenkodierung denkbar, und die erfundenen Demobriefe laufen nachweislich durch. Das Phasenziel wird dadurch nicht verhindert.
+
+**Einschränkung dieses Urteils:** Die frühere Lücke hieß „Unplausible Monatsangaben führen nicht zum Absturz“. Wer das als „keine Monatsangabe irgendeiner Art“ liest, sieht sie nicht ganz geschlossen. Ich messe an den damals belegten Fällen und den `missing`-Punkten, die beide erfüllt sind. Der Fehler bestand schon vor 02-09, er ist keine Regression. Die Korrektur ist klein (Zahl am Punkt erkennen, unbekannte Namen als Monat 0 behandeln, ein Testfall) und vor dem Demo-Freeze am 02.01.2027 empfehlenswert.
+
+## Anforderungsabdeckung
+
+Die Vereinigung der `requirements:`-Felder aus 02-01 bis 02-09 ergibt genau die 16 IDs der Phase. Keine verwaiste und keine zusätzliche ID. `REQUIREMENTS.md` führt alle 16 noch als „Pending“; das ist Buchhaltung nach der Abnahme.
 
 | ID | Pläne | Status | Anmerkung |
 |---|---|---|---|
-| BRIEF-01 | 02-01, 02-08 | SATISFIED | Text-, Foto- und PDF-Weg getestet; Offline-Replays nur für Text (Foto offline ohne Antwort, dokumentierte Grenze) |
-| BRIEF-02 | 02-04, 02-05, 02-07, 02-08 | SATISFIED mit Einschränkung | Server und Daten korrekt; Bedienung im Browser durch Lücke 2 und Lücke 1 beeinträchtigt (Altbestand) |
-| BRIEF-03 | 02-01, 02-05, 02-06, 02-08 | SATISFIED | wörtliche Zitate, „keine Frist gefunden“, Verweiszitat und gezielter Link |
-| BRIEF-04 | 02-06, 02-08 | SATISFIED | .ics nur aus bestätigten Werten; Zeilenfaltung fehlt (IN-06, Warnung) |
-| BRIEF-05 | 02-03, 02-06, 02-08 | SATISFIED | Portalwege M2 und M3 in der Quelle geprüft |
-| ZUORD-01 | 02-05 | SATISFIED | `authorities.json`, Aliasse, Zuständigkeit |
-| ZUORD-02 | 02-05 | SATISFIED | Wahl und „Nicht in der Liste“ getestet |
-| ZUORD-03 | 02-04, 02-05 | SATISFIED | Semesterbegründung, keine Vorauswahl bei Gleichstand |
-| ZUORD-04 | 02-04, 02-06, 02-08 | SATISFIED | Übersicht Behörde, Antrag, Karte; Meilenstein als kuratierte Vorlage angezeigt |
-| MEIL-01 | 02-03, 02-06, 02-08 | SATISFIED, Unabhängigkeit der Prüfung offen | 8 Schritte mit URL, Abrufdatum, Zitat; Freigabe `approved` (Human-Item 10) |
+| BRIEF-01 | 02-01, 02-08 | SATISFIED | Offline-Replays nur für Text (dokumentierte Grenze) |
+| BRIEF-02 | 02-04, 02-05, 02-07, 02-08, 02-09 | SATISFIED; Browser offen | Altbestand-Weg jetzt geschlossen |
+| BRIEF-03 | 02-01, 02-05, 02-06, 02-08, 02-09 | SATISFIED | Restfall WR-03 |
+| BRIEF-04 | 02-06, 02-08 | SATISFIED; Kalender-App offen | IN-06 Zeilenfaltung |
+| BRIEF-05 | 02-03, 02-06, 02-08 | SATISFIED | Portalwege, kein `mailto` |
+| ZUORD-01 | 02-05 | SATISFIED | feste Berliner Liste |
+| ZUORD-02 | 02-05 | SATISFIED | Wahl und „Nicht in der Liste“ |
+| ZUORD-03 | 02-04, 02-05, 02-09 | SATISFIED | 409-Weg beim Altbestand ergänzt |
+| ZUORD-04 | 02-04, 02-06, 02-08 | SATISFIED | Behörde, Antrag, Karte, Meilensteinvorlage |
+| MEIL-01 | 02-03, 02-06, 02-08 | SATISFIED; Unabhängigkeit offen | Human-Item 11 |
 | DATA-05 | 02-01, 02-05, 02-06, 02-08 | SATISFIED | Kennzeichnung in Formular, Karte, Übersicht |
-| LERN-01 | 02-07, 02-08 | SATISFIED für 3 von 4 Prüfpunkten | Meilenstein laut Roadmap Phase 3 (siehe oben) |
-| LERN-02 | 02-04, 02-05, 02-07, 02-08 | SATISFIED | Manipulationstests für Browserfelder, Einwilligung aus gespeicherter Zeile |
-| LERN-04 | 02-02, 02-07, 02-08 | SATISFIED | 10 synthetische Briefe, Manifest und Freeze-Commit, Sperre an allen Lernzugängen |
-| DEMO-01 | 02-08 | SATISFIED (automatisch) | echter Browserlauf offen (Human-Items 1 bis 9) |
-| DEMO-02 | 02-08 | SATISFIED | E2E über HTTP, echter Prozess |
+| LERN-01 | 02-07, 02-08 | SATISFIED für 3 von 4 Prüfpunkten | Meilenstein laut Roadmap in Phase 3; erst dann vollständig abhaken |
+| LERN-02 | 02-04, 02-05, 02-07, 02-08 | SATISFIED | Serverregel unverändert |
+| LERN-04 | 02-02, 02-07, 02-08 | SATISFIED | eingefrorener Testteil |
+| DEMO-01 | 02-08 | SATISFIED (automatisch); Browser offen | |
+| DEMO-02 | 02-08 | SATISFIED | E2E über HTTP |
 
-## Verdrahtung und Datenfluss (Auszug)
+## Artefakte, Verdrahtung, Datenfluss
 
-| Von | Nach | Status | Details |
-|---|---|---|---|
-| `_review_form.html` / `app.js` | `POST /api/letters/<id>/confirm` (`app.py`) | PARTIAL | Verdrahtet und getestet für Entwürfe; für Altbestand bricht `draft_id="None"` mit 400 (CR-01) |
-| `core.confirm_letter` | `learning_event` | WIRED, FLOWING | gleiche Transaktion wie Karte, Rollback getestet |
-| `app.configure(offline=True)` | `offline_replay.ReplayLLM` | WIRED | kein Rückgriff auf `llm.LLM`, Mutationsprobe M3 belegt |
-| `Lotse.open_review` | Web-Schicht | ORPHANED | wird nur von Tests aufgerufen (IN-01); wäre der vorgesehene Einstieg für Altbestand |
+- `verify.artifacts`: alle Pläne 02-01 bis 02-09 bestehen (02-09: 8 von 8).
+- `verify.key-links` meldet in mehreren Plänen „Target not referenced in source“. Das Werkzeug sucht den Zielpfad wörtlich. Von Hand geprüft: die Importe (`evidence`, `ics`, `bafoeg_holdout`, `offline_replay`, `extractor`), `render("error.html")`, die `fetch`-Wege `/review` und `/confirm` und das Lesen von `app.js` im Test sind vorhanden. Kein echter Bruch gefunden.
+- Datenfluss Formular, Server, Karte, Übersicht: durch Probe und E2E mit echter SQLite-Datei belegt.
 
-## Anti-Muster und Befunde aus Code- und UI-Review
+## Prüfung der Tests
 
-Disposition in `02-REVIEW-DISPOSITION.md`: alle 9 Befunde stehen auf `open`. Keine `TBD`/`FIXME`/`XXX`-Marker geprüft als Blocker; die Befunde unten wurden unabhängig bestätigt.
+| Testdatei | Bezug | Zirkulär | Stärke | Einschränkung |
+|---|---|---|---|---|
+| `tests/test_web.py` (02-09) | BRIEF-02, BRIEF-03, ZUORD-03 | nein | Verhalten | `browser_draft_id` liest `app.js` per Regex, führt sie nicht aus |
+| `tests/test_design.py` (`hidden`) | Sichtbarkeit | nein | Quelltext | belegt die Regel, nicht das Bild |
+| `tests/test_evidence.py` | BRIEF-03 | nein | Werte | keine Fälle mit U+0130/U+0131 |
 
-| Befund | Schwere | Bestätigt | Wirkung |
-|---|---|---|---|
-| CR-01 Altbestand nicht prüfbar | Blocker | ja (Jinja-Probe, Code gelesen, echter Bestand) | Lücke 1 |
-| UI: `[hidden]` wirkungslos | Blocker für die Bedienung im Prüfschritt | ja (CSS gelesen; Browser nicht gestartet) | Lücke 2 |
-| WR-01 IndexError bei Monat 13 | Warnung, erreichbar über OCR-Fehler | ja (frisch reproduziert) | Lücke 3 |
-| WR-02 `do_GET` ohne Fehlerbehandlung | Warnung | ja (Code gelesen) | Lücke 3 |
-| UI: kein Lade-Feedback, Tabelle mobil, generische Fehlerfallback-Meldung | Warnung | nur aus Review übernommen | nicht blockierend |
-| IN-02 `--offline` ohne `--db` schreibt in `data/lotse.db` | Hinweis, aber Gefahr für echten Bestand vor der Demo | aus Review übernommen | vor Demo beachten oder beheben |
-| IN-05 Prüferin gleichnamig mit Repo-Nutzer | Unsicherheit | nicht beweisbar | Human-Item 10 |
-| IN-03, IN-04, IN-06, IN-01 | Hinweis | aus Review übernommen | nicht blockierend |
+Abgeschaltete Tests zu Anforderungen: keine. Der einzige `skip` (`test_gold_split.py:149`) greift nur ohne Git; im Lauf wurde nichts übersprungen.
 
-## Entscheidungen, die der Verifier einordnet
+## Anti-Muster und offene Befunde
 
-- **Altbriefe mit Lernfreigabe lernen mit (02-07, Abweichung 1):** Mit der Entscheidung kann ich leben, weil die gespeicherte Einwilligung gilt und der Testteil über den Inhaltsfingerabdruck gesperrt bleibt. Sie ist nur theoretisch, solange CR-01 den Abschluss von Altbriefen im Browser verhindert; nach der Korrektur sollte der Web-Test sie mit abdecken.
-- **Offene Frist nach nachträglichem Erstbrief (Todo 2026-12-25, Entscheidung Karen):** Bewusst zurückgestellt, kein Phase-2-Verstoß. Die Frist bleibt „Vorschlag, noch nicht bestätigt“ ohne Kalenderlink, was dem Ziel „bestätigte Werte“ nicht widerspricht.
-- **Kein Foto-Replay offline:** Dokumentierte Grenze, nicht Teil des Demowegs.
+Keine `TBD`-, `FIXME`-, `XXX`- oder `TODO`-Marker in den seit dem letzten Bericht geänderten Code- und Testdateien.
 
-## Lücken
+| Befund | Schwere | Wirkung |
+|---|---|---|
+| WR-03 `ValueError` bei „ı“/„İ“ | Warnung | siehe oben |
+| `do_POST` zeigt bei 500 Ausnahmetyp und Meldung und schreibt keinen Traceback (IN-07) | Warnung | Meldung kann Brieftext enthalten; lokal auf 127.0.0.1 |
+| IN-02 `--offline` ohne `--db` schreibt in `data/lotse.db` | Hinweis | vor der Demo immer `--db` angeben |
+| IN-08 Fokus nach „Änderung übernehmen“ | Hinweis | beim Tastaturdurchlauf mitprüfen |
+| IN-01, IN-03, IN-04, IN-05, IN-06 | Hinweis | nicht blockierend |
+| UI-Review: kein Lade-Feedback, Tabelle mobil | Warnung | nicht blockierend |
 
-Gruppiert nach Ursache:
+`02-REVIEW-DISPOSITION.md`: CR-01, WR-01, WR-02 `fixed`, die übrigen 9 `open`.
 
-1. **Formular-Wiring für Altbestand** (CR-01): Zwei Zeilen Fix plus ein Web-Test; die Übersicht bietet den Weg selbst an.
-2. **Sichtbarkeit** (`[hidden]`): eine CSS-Regel, danach Browserprüfung.
-3. **Robustheit** (WR-01, WR-02): Monatsprüfung und Fehlerantwort in `do_GET`, je mit rotem Test zuerst.
+### Advisory (New Scope, Unevidenced)
 
-Empfohlen vor der Demo zusätzlich, aber nicht blockierend: IN-02 (Standard-DB im Offline-Modus), Lade-Feedback und Zeilenfaltung der .ics.
+Keine.
+
+### Verbote aus 02-09
+
+| Verbot | Einschätzung (nicht bindend) | Beleg |
+|---|---|---|
+| `data/lotse.db` nicht öffnen oder beschreiben | eingehalten | Gesamtlauf „datenbank: gleich“; Fixtures arbeiten in `tmp_path` |
+| Öffnen der Prüfung bestätigt und speichert nichts | eingehalten | `nothing_written` nach dem GET |
+| Annahmeregel für `draft_id` nicht gelockert | eingehalten | `app.py` Diff gegen `d760aeb` ändert `_review` nicht; 4 Sperrtests |
+| Fehlerantwort ohne Interna, mit Konsoleneintrag | eingehalten für GET | `test_failing_page_…`; POST siehe IN-07 |
+
+### Decision Coverage
+
+All trackable CONTEXT.md decisions are honored by shipped artifacts. (12 von 12)
+
+## Human Verification Required
+
+### 1. Beide Fälle offline im Browser
+**Test:** Offline-App mit neuer `--db` außerhalb des Projekts, Netz aus, ohne Schlüssel; April und Mai getrennt durchgehen.
+**Expected:** Prüfansicht mit KI-Kennzeichnung und Zitaten, ein Klick erzeugt genau eine Karte, Übersicht und Kalenderlink funktionieren.
+**Why human:** Keine DOM-Interaktion im E2E.
+
+### 2. „Ändern“ und „Änderung übernehmen“, Maus und Tastatur
+**Test:** Jeden Bereich öffnen und übernehmen; Antragswahl auf „Neuen Antrag anlegen“ und zurück.
+**Expected:** Immer nur der gültige Knopf sichtbar; „Name des neuen Antrags“ nur beim Anlegen; Fokus nachvollziehbar.
+**Why human:** `insufficient_spec`, Sichtbarkeit nur im Browser prüfbar.
+
+### 3. Behörde wechseln
+**Expected:** Andere Eingaben bleiben, Antragsliste passt zur neuen Behörde.
+**Why human:** Formularzustand.
+
+### 4. Zweiter Tab (409)
+**Expected:** Aktueller Stand ersetzt die Ansicht, Fokus auf Meldung oder „Bestätigt“.
+**Why human:** Fokus.
+
+### 5. Bestätigungsknopf, auch doppelt schnell
+**Expected:** Genau eine Karte, Knopf gesperrt.
+**Why human:** Echter Klick.
+
+### 6. Altbestand im Browser, auf einer Kopie
+**Test:** `data/lotse.db` (und WAL) bei beendeter App kopieren, mit `--db` auf die Kopie starten, „Prüfen“ wählen.
+**Expected:** Bestätigung gelingt, gegebenenfalls nach Eingabe des Ziels.
+**Why human:** Echte Altbriefe und JavaScript.
+
+### 7. .ics in einer Kalender-App
+**Expected:** Ganztagstermin, Erinnerung drei Tage vorher, Beschreibung vollständig.
+
+### 8. Aufklappbare Blöcke
+**Expected:** Mit Maus und Tastatur bedienbar.
+
+### 9. Ersten Brief nachreichen
+**Expected:** Antrag vorgewählt, danach Frist, beide Zitate, Kalenderlink.
+
+### 10. Neustart mit derselben Datenbank
+**Expected:** Übersicht unverändert.
+
+### 11. Unabhängigkeit der fachlichen Zweitprüfung
+**Test:** Klären, wer die Vorlage geschrieben und wer sie geprüft hat.
+**Expected:** Zwei verschiedene Personen, sonst Freigabe zurücksetzen und nachholen.
+
+### 12. Verbote aus 02-09 bestätigen
+**Expected:** Zustimmung je Zeile der Tabelle oben.
 
 ## Nächster Schritt
 
-Lückenschluss planen und ausführen, danach die Browserprüfung durchführen:
-`/gsd-plan-phase 2 --gaps`, dann `/gsd-execute-phase 2 --gaps-only`; anschließend `/gsd-verify-work 2` für die Human-Items.
+Die Browserprüfung durchführen: `/gsd-verify-work 2` (Claude Code) oder `$gsd-verify-work 2` (Codex).
 
 ---
 
-_Verifiziert: 2026-12-26_
+_Verifiziert: 2026-12-30T10:21:43Z_
 _Verifier: Claude (gsd-verifier)_
