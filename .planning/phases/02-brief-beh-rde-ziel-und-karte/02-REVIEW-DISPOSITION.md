@@ -5,16 +5,20 @@ titles: json
 findings:
   - id: CR-01
     severity: critical
-    disposition: open
+    disposition: fixed
     title: "Prüfung von Altbestand-Briefen im Browser nicht abschließbar (Entwurfs-ID „None“)"
   - id: WR-01
     severity: warning
-    disposition: open
+    disposition: fixed
     title: "`find_references` stürzt bei Monat 13 ab und liefert bei Monat 0 ein falsches Label"
   - id: WR-02
     severity: warning
-    disposition: open
+    disposition: fixed
     title: "`do_GET` fängt keine Ausnahmen, der Browser bekommt eine leere Antwort"
+  - id: WR-03
+    severity: warning
+    disposition: open
+    title: "`find_references` wirft `ValueError` bei Monatsnamen mit „ı“ oder „İ“"
   - id: IN-01
     severity: info
     disposition: open
@@ -39,24 +43,35 @@ findings:
     severity: info
     disposition: open
     title: "ICS-Zeilen werden nicht gefaltet"
+  - id: IN-07
+    severity: info
+    disposition: open
+    title: "Unerwartete Fehler in POST-Routen hinterlassen keinen Traceback"
+  - id: IN-08
+    severity: info
+    disposition: open
+    title: "Nach „Änderung übernehmen“ wird der Fokus nicht neu gesetzt"
 open: 9
-total: 9
-recorded: 2026-12-26T19:07:06.734Z
+total: 12
+recorded: 2026-12-30T10:17:07.859Z
 ---
 
 # Phase 02: Code Review Disposition
 
 | Finding | Severity | Disposition | Source |
 |---------|----------|-------------|--------|
-| CR-01 | critical | open | - |
-| WR-01 | warning | open | - |
-| WR-02 | warning | open | - |
+| CR-01 | critical | fixed | 6ebaaff, f8a6e20 |
+| WR-01 | warning | fixed | b3e13cc |
+| WR-02 | warning | fixed | 52c203a, 535b191 |
+| WR-03 | warning | open | - |
 | IN-01 | info | open | - |
 | IN-02 | info | open | - |
 | IN-03 | info | open | - |
 | IN-04 | info | open | - |
 | IN-05 | info | open | - |
 | IN-06 | info | open | - |
+| IN-07 | info | open | - |
+| IN-08 | info | open | - |
 
 Dispositions: `open` (recorded, not yet triaged), `fixed`, `skipped`, `deferred`.
 Set `deferred` by hand and put the reason in the Source cell; both are preserved. A `|` in the reason is kept as prose and escaped on the next run.
