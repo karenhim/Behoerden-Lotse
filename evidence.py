@@ -113,7 +113,10 @@ def find_references(text):
         if not hit:
             continue
         month_raw = hit.group(2).casefold()
-        month = _MONTH_NUMBER.get(month_raw) or int(month_raw.rstrip("."))
+        # Nur die Zahlform endet auf einen Punkt. Ein unbekannter Name ist möglich, weil re.I
+        # „i“ auch auf U+0131 und U+0130 passen lässt.
+        month = (int(month_raw[:-1]) if month_raw.endswith(".")
+                 else _MONTH_NUMBER.get(month_raw, 0))
         if not 1 <= month <= 12:  # OCR- oder Tippfehler: kein deutbarer Verweis, nichts erfinden
             continue
         start += text[start:stop].index(quote)
