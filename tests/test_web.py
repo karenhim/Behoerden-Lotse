@@ -844,3 +844,125 @@ def test_overview_survives_reopening_the_database(web, tmp_path):
         assert before["authorities"][0]["applications"][0]["status"]["open_with_deadline"]
     finally:
         reopened.close()
+
+
+# --- Plan 02-09: Altbestand aus dem Browser (CR-01) ---------------------------------------------
+
+from test_bafoeg_e2e import ReviewForm  # noqa: E402
+
+LEGACY_ID = "aaaaaaaaaa"  # der gespeicherte Brief aus conftest.make_legacy_db
+LEGACY_GOAL = "Unterlagen beim Amt nachreichen"
+# die Zeile, in der post() in app.js das Feld draft_id aus dem Formular bildet
+_SENT_DRAFT_ID = re.compile(r"draft_id:\s*form\.dataset\.draftId(\s*\|\|\s*null)?\s*,")
+
+
+@pytest.fixture
+def legacy_web(web, legacy_db, monkeypatch):
+    """Der Testserver auf der alten Datenbank (Schema 001, ein Brief ohne Prüfentwurf)."""
+    import app
+    lotse = core.Lotse.open(legacy_db, None)
+    monkeypatch.setitem(app.STATE, "lotse", lotse)
+    monkeypatch.setattr(web, "lotse", lotse)
+    yield web
+    lotse.close()
+
+
+def browser_draft_id(web, form):
+    """Der Wert, den der Browser als draft_id sendet, abgeleitet aus der ausgelieferten app.js.
+
+    JavaScript wird dabei nicht ausgeführt: gelesen wird die Zeile in post(). Mit „|| null“ wird
+    ein leeres Attribut zu None, ohne den Zusatz geht der Attributwert unverändert hinaus."""
+    status, _, body = web.request("GET", "/static/app.js")
+    assert status == 200
+    line = _SENT_DRAFT_ID.search(body.decode("utf-8"))
+    assert line, "app.js bildet draft_id nicht mehr aus form.dataset.draftId"
+    value = form.attrs["data-draft-id"]
+    return (value or None) if line.group(1) else value
+
+
+def send_form(web, form, route, end_values, draft_id=...):
+    """Genau das, was post() sendet: draft_id, version und end_values."""
+    payload = {"draft_id": browser_draft_id(web, form) if draft_id is ... else draft_id,
+               "version": int(form.attrs["data-version"]), "end_values": end_values}
+    status, _, body = web.request("POST", f"/api/letters/{form.letter_id}/{route}",
+                                  body=json.dumps(payload).encode("utf-8"),
+                                  headers={"Content-Type": "application/json"})
+    return status, body.decode("utf-8")
+
+
+def open_review_page(web, lid=LEGACY_ID):
+    status, _, page = web.request("GET", f"/pruefung/{lid}")
+    assert status == 200
+    return ReviewForm(page.decode("utf-8"))
+
+
+def rows_in(web, table):
+    return [tuple(r) for r in web.lotse.conn.execute(f"SELECT * FROM {table} ORDER BY 1")]
+
+
+def nothing_written(web):
+    return {t: len(rows_in(web, t)) for t in ("review_draft", "confirmed_card", "learning_event",
+                                              "application")}
+
+
+NOTHING = {"review_draft": 0, "confirmed_card": 0, "learning_event": 0, "application": 0}
+
+
+@pytest.mark.parametrize("learn", [1, 0], ids=["mit_lernfreigabe", "ohne_lernfreigabe"])
+@pytest.mark.parametrize("review_first", [False, True], ids=["direkt", "nach_aenderung"])
+def test_old_letter_is_checked_and_confirmed_with_the_values_of_the_rendered_form(
+        legacy_web, review_first, learn):
+    web = legacy_web
+    web.lotse.conn.execute("UPDATE letter SET consent_learn = ? WHERE id = ?", (learn, LEGACY_ID))
+    corrections = rows_in(web, "corrections")
+    html = uebersicht(web)
+    assert "Altbestand, nicht geprüft" in html and f'href="/pruefung/{LEGACY_ID}"' in html
+
+    form = open_review_page(web)
+    assert nothing_written(web) == NOTHING  # das Öffnen bestätigt und speichert nichts
+    end_values = form.end_values()
+    end_values["summary"]["goal"] = LEGACY_GOAL  # der alte Brief nennt kein Ziel
+    if review_first:
+        status, body = send_form(web, form, "review", {"summary": end_values["summary"]})
+        assert status == 200, body
+        form.attrs["data-version"] = str(json.loads(body)["version"])  # wie applyArea()
+
+    status, body = send_form(web, form, "confirm", end_values)
+    assert status == 200, body
+    assert "Bestätigt" in body
+    assert len(rows_in(web, "confirmed_card")) == 1
+    html = uebersicht(web)
+    assert "Briefkarte vom" in html and "Finanzamt Altbestand" in html
+    assert "Altbestand, nicht geprüft" not in html
+
+    events = [tuple(r) for r in web.lotse.conn.execute(
+        "SELECT checkpoint, event_type FROM learning_event ORDER BY id")]
+    expected = [("summary", "corrected"), ("authority", "confirmed_unchanged"),
+                ("goal", "confirmed_unchanged")]
+    assert events == (expected if learn else [])
+    assert rows_in(web, "corrections") == corrections
+
+
+def test_old_letter_without_goal_names_the_area_and_stores_nothing(legacy_web):
+    web = legacy_web
+    form = open_review_page(web)
+    status, body = send_form(web, form, "confirm", form.end_values())
+
+    assert status == 400, body
+    assert json.loads(body).get("area") == "summary", body
+    assert nothing_written(web) == NOTHING
+
+
+@pytest.mark.parametrize("draft_id", ["", "None"], ids=["leer", "text_none"])
+@pytest.mark.parametrize("route", ["review", "confirm"])
+def test_server_still_refuses_empty_or_textual_draft_ids(legacy_web, route, draft_id):
+    web = legacy_web
+    form = open_review_page(web)
+    end_values = form.end_values()
+    end_values["summary"]["goal"] = LEGACY_GOAL
+    if route == "review":
+        end_values = {"summary": end_values["summary"]}
+    status, body = send_form(web, form, route, end_values, draft_id=draft_id)
+
+    assert status == 400 and json.loads(body)["error"] == "Ungültige Anfrage."
+    assert nothing_written(web) == NOTHING
